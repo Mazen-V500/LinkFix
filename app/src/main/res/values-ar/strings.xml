@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources>
+    <string name="app_tagline">إدارة وإصلاح روابط تطبيقات أندرويد بدون روت عبر Shizuku.</string>
+
+    <!-- Common actions -->
+    <string name="action_about">حول التطبيق</string>
+    <string name="action_about_updates">حول التطبيق والتحديثات</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_clear">مسح</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_enable_all">تفعيل الكل</string>
+    <string name="action_export_backup">تصدير نسخة احتياطية (JSON)</string>
+    <string name="action_force_approve">اعتماد إجباري</string>
+    <string name="action_import_backup">استيراد نسخة احتياطية (JSON)</string>
+    <string name="action_inspect_package">فحص الحزمة: %1$s</string>
+    <string name="action_more_options">خيارات إضافية</string>
+    <string name="action_ok">حسناً</string>
+    <string name="action_open_app">فتح التطبيق</string>
+    <string name="action_paste">لصق</string>
+    <string name="action_recheck">إعادة الفحص</string>
+    <string name="action_refresh">تحديث</string>
+    <string name="action_refresh_status">تحديث الحالة</string>
+    <string name="action_reset">إعادة ضبط</string>
+    <string name="action_resolve_conflicts">تعطيل المتعارض واعتماد هذا التطبيق</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_reverify">إعادة التحقق</string>
+    <string name="action_shell_logs">سجل الأوامر</string>
+    <string name="action_show_all_apps">عرض جميع التطبيقات</string>
+    <string name="action_system_app_settings">إعدادات التطبيق في النظام</string>
+    <string name="action_system_open_by_default">صفحة الفتح افتراضياً في النظام</string>
+    <string name="action_test_link">اختبار رابط</string>
+    <string name="action_try_link">فتح الرابط</string>
+
+    <!-- Filters & main list -->
+    <string name="filter_my_apps">تطبيقاتي</string>
+    <string name="filter_all">الكل</string>
+    <string name="filter_unverified">غير موثّقة (1024)</string>
+    <string name="filter_conflicts">متعارضة</string>
+    <string name="filter_with_count">%1$s (%2$d)</string>
+    <string name="main_subtitle_apps_count">%1$d تطبيق يدعم الروابط</string>
+    <string name="main_subtitle_with_conflicts">%1$d تطبيق · %2$d تعارض</string>
+    <string name="search_placeholder">ابحث بالاسم أو الحزمة أو النطاق…</string>
+    <string name="loading_app_links">جارٍ قراءة قاعدة بيانات الروابط من النظام…</string>
+    <string name="empty_matching_apps">لا توجد تطبيقات مطابقة</string>
+    <string name="section_direct_inspect">تطبيقات مثبّتة — فحص مباشر</string>
+    <string name="direct_inspect_hint">اضغط لفحص وإدارة روابط هذه الحزمة مباشرة</string>
+
+    <!-- Badges -->
+    <string name="badge_active_ratio">مفعّل (%1$d/%2$d)</string>
+    <string name="badge_disabled">معطّل</string>
+    <string name="badge_unverified_count">غير موثّق: %1$d</string>
+    <string name="badge_conflict_count">تعارض (%1$d)</string>
+    <string name="badge_conflict_single">تعارض</string>
+    <string name="badge_default">افتراضي</string>
+    <string name="badge_system">نظام</string>
+
+    <!-- App detail screen -->
+    <string name="detail_open_supported_links">فتح الروابط المدعومة</string>
+    <string name="detail_open_supported_links_desc">السماح لنظام أندرويد بفتح الروابط الموثّقة أو المحددة في هذا التطبيق</string>
+    <string name="detail_conflict_title">يوجد تعارض مع تطبيق آخر</string>
+    <string name="detail_conflict_body">التطبيقات التالية تستحوذ حالياً على بعض نفس النطاقات: %1$s. في أندرويد لا يمكن إلا لتطبيق واحد فقط فتح نفس الرابط تلقائياً.</string>
+    <string name="detail_supported_domains">النطاقات المدعومة (%1$d)</string>
+    <string name="detail_no_domains">لم يُبلّغ النظام عن أي نطاقات ويب لهذه الحزمة.</string>
+    <string name="detail_maintenance_section">الأدوات وإعدادات النظام</string>
+    <string name="reset_confirm_title">إعادة ضبط روابط التطبيق؟</string>
+    <string name="reset_confirm_body">سيؤدي ذلك إلى إعادة ضبط حالة التحقق واختيارات النطاقات لتطبيق %1$s إلى إعدادات أندرويد الافتراضية.</string>
+
+    <!-- Domain states -->
+    <string name="domain_state_verified">موثّق</string>
+    <string name="domain_state_approved">معتمد إجبارياً</string>
+    <string name="domain_state_system">إعداد نظام</string>
+    <string name="domain_state_user_enabled">مفعّل يدوياً</string>
+    <string name="domain_state_user_disabled">معطّل يدوياً</string>
+    <string name="domain_state_unverified_code">غير موثّق (%1$s)</string>
+    <string name="domain_state_none">غير محدد</string>
+
+    <!-- Shizuku setup -->
+    <string name="shizuku_checking">جارٍ فحص حالة Shizuku…</string>
+    <string name="shizuku_connecting">جارٍ الاتصال بخدمة Shizuku Shell…</string>
+    <string name="shizuku_not_installed_title">تطبيق Shizuku غير مثبّت</string>
+    <string name="shizuku_not_installed_body">يستخدم LinkFix تطبيق Shizuku لإدارة روابط أندرويد بصلاحيات ADB Shell — بدون روت وبدون كمبيوتر.</string>
+    <string name="shizuku_download">تحميل Shizuku من Google Play</string>
+    <string name="shizuku_not_running_title">خدمة Shizuku غير مشغّلة</string>
+    <string name="shizuku_not_running_body">افتح Shizuku وشغّل الخدمة عبر تصحيح الأخطاء اللاسلكي (في أجهزة HONOR/Huawei فعّل خيار «السماح بتصحيح أخطاء ADB في وضع الشحن فقط» من خيارات المطوّر)، ثم ارجع إلى هنا.</string>
+    <string name="shizuku_open">فتح Shizuku</string>
+    <string name="shizuku_permission_title">مطلوب إذن Shizuku</string>
+    <string name="shizuku_permission_body">خدمة Shizuku تعمل بنجاح. امنح LinkFix صلاحية قراءة وتعديل روابط تطبيقاتك عبر ADB Shell.</string>
+    <string name="shizuku_grant_permission">منح الإذن</string>
+    <string name="shizuku_error_title">تعذّر الاتصال</string>
+
+    <!-- Test link sheet -->
+    <string name="test_link_title">اختبار رابط</string>
+    <string name="test_link_subtitle">الصق أي رابط HTTP أو HTTPS لمعرفة التطبيق الذي سيفتحه أندرويد.</string>
+    <string name="test_link_placeholder">https://youtu.be/…</string>
+    <string name="test_link_check">فحص التطبيق المسؤول</string>
+    <string name="test_link_default_handler">التطبيق الافتراضي</string>
+    <string name="test_link_no_handler">لا يوجد تطبيق مثبّت يمكنه فتح هذا الرابط.</string>
+    <string name="test_link_system_chooser">قائمة اختيار أندرويد</string>
+    <string name="test_link_system_chooser_desc">سيسألك أندرويد في كل مرة عن التطبيق الذي تريد استخدامه.</string>
+    <string name="test_link_launch">فتح الرابط الآن</string>
+    <string name="test_link_all_handlers">جميع التطبيقات المتوافقة (%1$d)</string>
+
+    <!-- Backup import/export -->
+    <string name="import_summary_title">تمت استعادة النسخة الاحتياطية</string>
+    <string name="import_summary_restored">تمت استعادتها</string>
+    <string name="import_summary_skipped_missing">تم تخطيها (غير مثبّتة)</string>
+    <string name="import_summary_skipped_invalid">تم تخطيها (غير صالحة)</string>
+    <string name="import_summary_failed">فشل استعادتها</string>
+
+    <!-- About sheet -->
+    <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_description">مدير روابط مفتوح المصدر لأندرويد، صُمم لاستعادة التحكم بالروابط في واجهات الأنظمة المقيّدة والتطبيقات المعدّلة عبر Shizuku.</string>
+    <string name="about_check_updates">التحقق من التحديثات</string>
+    <string name="about_releases_subtitle">فتح صفحة الإصدارات على GitHub</string>
+    <string name="about_github_repo">مستودع GitHub</string>
+    <string name="about_license_title">الرخصة</string>
+    <string name="about_license_value">رخصة GNU العمومية الإصدار 3.0 (GPLv3)</string>
+
+    <!-- Logs & crash dialogs -->
+    <string name="logs_title">سجل أوامر النظام</string>
+    <string name="logs_empty">لم يتم تنفيذ أي أوامر بعد.</string>
+    <string name="logs_copy">نسخ السجل</string>
+    <string name="log_no_output">(بدون مخرجات)</string>
+    <string name="log_line_count">(%1$d سطر)</string>
+    <string name="crash_report_title">تقرير آخر خطأ</string>
+    <string name="crash_report_copy_close">نسخ وإغلاق</string>
+
+    <!-- Status messages -->
+    <string name="msg_logs_copied">تم نسخ السجل إلى الحافظة</string>
+    <string name="msg_export_success">تم تصدير النسخة الاحتياطية بنجاح</string>
+    <string name="msg_link_handling_enabled">تم تفعيل فتح الروابط لتطبيق %1$s</string>
+    <string name="msg_link_handling_disabled">تم إيقاف فتح الروابط لتطبيق %1$s</string>
+    <string name="msg_domain_enabled">تم تفعيل النطاق %1$s</string>
+    <string name="msg_domain_disabled">تم تعطيل النطاق %1$s</string>
+    <string name="msg_all_domains_enabled">تم تفعيل جميع النطاقات لتطبيق %1$s</string>
+    <string name="msg_domains_updated">تم تحديث %1$d نطاق بنجاح</string>
+    <string name="msg_domains_updated_partial">تم تحديث %1$d من %2$d نطاق (تم تخطي %3$d مملوكة لتطبيقات أخرى)</string>
+    <string name="msg_force_approved_success">تم الاعتماد الإجباري لروابط التطبيق بنجاح</string>
+    <string name="msg_force_approved_app">تم الاعتماد الإجباري لروابط %1$s</string>
+    <string name="msg_conflicts_resolved">تم تعطيل التطبيقات المتعارضة واعتماد %1$s</string>
+    <string name="msg_reset_success">تمت إعادة ضبط الروابط</string>
+    <string name="msg_reset_app">تمت إعادة ضبط روابط %1$s</string>
+    <string name="msg_reverify_sent">تم إرسال طلب إعادة التحقق إلى النظام</string>
+
+    <!-- Errors -->
+    <string name="error_unexpected">خطأ غير متوقع: %1$s</string>
+    <string name="error_invalid_package">اسم حزمة غير صالح: %1$s</string>
+    <string name="error_invalid_url">أدخل رابط HTTP أو HTTPS صالحاً</string>
+    <string name="error_command_rejected">تم رفض الأمر بواسطة سياسة الأمان</string>
+    <string name="error_command_timeout">انتهت مهلة تنفيذ الأمر بعد 20 ثانية</string>
+    <string name="error_command_failed_exit">فشل تنفيذ الأمر (رمز الخروج %1$d)</string>
+    <string name="error_exit_code">رمز الخطأ %1$d</string>
+    <string name="error_pm_get_links_failed">فشل قراءة روابط التطبيقات: %1$s</string>
+    <string name="error_enable_links_failed">فشل تفعيل فتح الروابط (رمز الخروج %1$d)</string>
+    <string name="error_no_domains_updated">تعذّر تعديل أي نطاق: %1$s</string>
+    <string name="error_reset_failed">فشل إعادة ضبط الروابط (رمز الخروج %1$d)</string>
+    <string name="error_reverify_failed">فشل إعادة التحقق من الروابط (رمز الخروج %1$d)</string>
+    <string name="error_inspect_package_failed">فشل فحص الحزمة: %1$s</string>
+    <string name="error_load_links_failed">فشل تحميل روابط التطبيقات: %1$s</string>
+    <string name="error_action_failed">فشل الإجراء: %1$s</string>
+    <string name="error_launch_app_failed">تعذّر تشغيل هذا التطبيق</string>
+    <string name="error_open_file_failed">تعذّر فتح الملف المحدد</string>
+    <string name="error_export_failed">فشل التصدير: %1$s</string>
+    <string name="error_import_failed">فشل الاستيراد: %1$s</string>
+    <string name="error_backup_too_large">حجم ملف النسخة الاحتياطية يتجاوز الحد الأقصى (2 ميغابايت)</string>
+    <string name="error_shizuku_bind_failed">تعذّر الاتصال بخدمة Shizuku Shell</string>
+    <string name="error_shizuku_outdated">إصدار Shizuku قديم جداً؛ يرجى تحديثه</string>
+    <string name="error_shizuku_permission_request">فشل طلب الإذن</string>
+    <string name="error_shizuku_service_start">تعذّر تشغيل خدمة Shell</string>
+    <string name="error_shizuku_stopped">توقفت خدمة Shizuku؛ أعد تشغيلها من تطبيق Shizuku</string>
+    <string name="error_shizuku_process_create">فشل إنشاء عملية Shizuku</string>
+    <string name="error_shizuku_exec_failed">تعذّر تنفيذ الأمر عبر Shizuku؛ تأكد أنه يعمل ومنحته الإذن</string>
+</resources>

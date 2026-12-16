@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources>
+    <string name="app_tagline">Управляйте и восстанавливайте ссылки приложений Android без root через Shizuku.</string>
+
+    <!-- Common actions -->
+    <string name="action_about">О приложении</string>
+    <string name="action_about_updates">О приложении и обновления</string>
+    <string name="action_back">Назад</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_enable_all">Включить все</string>
+    <string name="action_export_backup">Экспорт резервной копии (JSON)</string>
+    <string name="action_force_approve">Одобрить принудительно</string>
+    <string name="action_import_backup">Импорт резервной копии (JSON)</string>
+    <string name="action_inspect_package">Проверить пакет: %1$s</string>
+    <string name="action_more_options">Ещё</string>
+    <string name="action_ok">ОК</string>
+    <string name="action_open_app">Открыть приложение</string>
+    <string name="action_paste">Вставить</string>
+    <string name="action_recheck">Проверить снова</string>
+    <string name="action_refresh">Обновить</string>
+    <string name="action_refresh_status">Обновить статус</string>
+    <string name="action_reset">Сбросить</string>
+    <string name="action_resolve_conflicts">Отключить конфликтующие и одобрить это</string>
+    <string name="action_retry">Повторить</string>
+    <string name="action_reverify">Перепроверить</string>
+    <string name="action_shell_logs">Журнал команд</string>
+    <string name="action_show_all_apps">Показать все приложения</string>
+    <string name="action_system_app_settings">Системные настройки приложения</string>
+    <string name="action_system_open_by_default">Открытие по умолчанию в системе</string>
+    <string name="action_test_link">Проверить ссылку</string>
+    <string name="action_try_link">Открыть ссылку</string>
+
+    <!-- Filters & main list -->
+    <string name="filter_my_apps">Мои приложения</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_unverified">Не подтверждены (1024)</string>
+    <string name="filter_conflicts">Конфликты</string>
+    <string name="filter_with_count">%1$s (%2$d)</string>
+    <string name="main_subtitle_apps_count">Приложений со ссылками: %1$d</string>
+    <string name="main_subtitle_with_conflicts">%1$d прил. · %2$d конфл.</string>
+    <string name="search_placeholder">Поиск по названию, пакету или домену…</string>
+    <string name="loading_app_links">Чтение системной базы ссылок…</string>
+    <string name="empty_matching_apps">Подходящие приложения не найдены</string>
+    <string name="section_direct_inspect">Установленные — прямая проверка</string>
+    <string name="direct_inspect_hint">Нажмите, чтобы проверить и настроить ссылки этого пакета</string>
+
+    <!-- Badges -->
+    <string name="badge_active_ratio">Активно (%1$d/%2$d)</string>
+    <string name="badge_disabled">Отключено</string>
+    <string name="badge_unverified_count">Не подтверждено: %1$d</string>
+    <string name="badge_conflict_count">Конфликт (%1$d)</string>
+    <string name="badge_conflict_single">Конфликт</string>
+    <string name="badge_default">По умолчанию</string>
+    <string name="badge_system">Системное</string>
+
+    <!-- App detail screen -->
+    <string name="detail_open_supported_links">Открывать поддерживаемые ссылки</string>
+    <string name="detail_open_supported_links_desc">Разрешить Android открывать подтверждённые или выбранные URL в этом приложении</string>
+    <string name="detail_conflict_title">Конфликт с другим приложением</string>
+    <string name="detail_conflict_body">Следующие приложения сейчас перехватывают часть тех же доменов: %1$s. Android разрешает открывать одну ссылку только одному приложению.</string>
+    <string name="detail_supported_domains">Поддерживаемые домены (%1$d)</string>
+    <string name="detail_no_domains">Для этого пакета не найдено веб-доменов.</string>
+    <string name="detail_maintenance_section">Инструменты и настройки системы</string>
+    <string name="reset_confirm_title">Сбросить ссылки приложения?</string>
+    <string name="reset_confirm_body">Проверка ссылок и выбранные домены для %1$s будут сброшены к настройкам Android по умолчанию.</string>
+
+    <!-- Domain states -->
+    <string name="domain_state_verified">Подтверждён</string>
+    <string name="domain_state_approved">Одобрен принудительно</string>
+    <string name="domain_state_system">Настроен системой</string>
+    <string name="domain_state_user_enabled">Включён пользователем</string>
+    <string name="domain_state_user_disabled">Отключён пользователем</string>
+    <string name="domain_state_unverified_code">Не подтверждён (%1$s)</string>
+    <string name="domain_state_none">Не выбран</string>
+
+    <!-- Shizuku setup -->
+    <string name="shizuku_checking">Проверка статуса Shizuku…</string>
+    <string name="shizuku_connecting">Подключение к службе Shizuku Shell…</string>
+    <string name="shizuku_not_installed_title">Shizuku не установлен</string>
+    <string name="shizuku_not_installed_body">LinkFix использует Shizuku для управления ссылками Android с правами ADB Shell — без root и без компьютера.</string>
+    <string name="shizuku_download">Скачать Shizuku в Google Play</string>
+    <string name="shizuku_not_running_title">Shizuku не запущен</string>
+    <string name="shizuku_not_running_body">Откройте Shizuku и запустите службу через беспроводную отладку (на HONOR/Huawei включите «Разрешить отладку ADB в режиме только зарядки» в параметрах разработчика), затем вернитесь сюда.</string>
+    <string name="shizuku_open">Открыть Shizuku</string>
+    <string name="shizuku_permission_title">Требуется разрешение Shizuku</string>
+    <string name="shizuku_permission_body">Shizuku запущен. Предоставьте LinkFix разрешение на чтение и изменение ссылок через ADB Shell.</string>
+    <string name="shizuku_grant_permission">Предоставить</string>
+    <string name="shizuku_error_title">Ошибка подключения</string>
+
+    <!-- Test link sheet -->
+    <string name="test_link_title">Проверить ссылку</string>
+    <string name="test_link_subtitle">Вставьте любой URL HTTP/HTTPS, чтобы узнать, какое приложение откроет Android.</string>
+    <string name="test_link_placeholder">https://youtu.be/…</string>
+    <string name="test_link_check">Проверить обработчик</string>
+    <string name="test_link_default_handler">Приложение по умолчанию</string>
+    <string name="test_link_no_handler">Нет установленных приложений для открытия этого URL.</string>
+    <string name="test_link_system_chooser">Диалог выбора Android</string>
+    <string name="test_link_system_chooser_desc">Android будет каждый раз спрашивать, какое приложение использовать.</string>
+    <string name="test_link_launch">Открыть ссылку</string>
+    <string name="test_link_all_handlers">Все подходящие приложения (%1$d)</string>
+
+    <!-- Backup import/export -->
+    <string name="import_summary_title">Резервная копия восстановлена</string>
+    <string name="import_summary_restored">Восстановлено</string>
+    <string name="import_summary_skipped_missing">Пропущено (не установлены)</string>
+    <string name="import_summary_skipped_invalid">Пропущено (некорректные)</string>
+    <string name="import_summary_failed">Ошибки</string>
+
+    <!-- About sheet -->
+    <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_description">Менеджер ссылок приложений с открытым исходным кодом для Android. Восстанавливает управление ссылками на ограниченных оболочках и модифицированных приложениях через Shizuku.</string>
+    <string name="about_check_updates">Проверить обновления</string>
+    <string name="about_releases_subtitle">Открыть релизы GitHub</string>
+    <string name="about_github_repo">Репозиторий GitHub</string>
+    <string name="about_license_title">Лицензия</string>
+    <string name="about_license_value">GNU General Public License v3.0 (GPLv3)</string>
+
+    <!-- Logs & crash dialogs -->
+    <string name="logs_title">Журнал команд Shell</string>
+    <string name="logs_empty">Команды ещё не выполнялись.</string>
+    <string name="logs_copy">Копировать журнал</string>
+    <string name="log_no_output">(нет вывода)</string>
+    <string name="log_line_count">(строк: %1$d)</string>
+    <string name="crash_report_title">Последний отчёт об ошибке</string>
+    <string name="crash_report_copy_close">Копировать и закрыть</string>
+
+    <!-- Status messages -->
+    <string name="msg_logs_copied">Журнал скопирован в буфер обмена</string>
+    <string name="msg_export_success">Резервная копия успешно экспортирована</string>
+    <string name="msg_link_handling_enabled">Открытие ссылок включено для %1$s</string>
+    <string name="msg_link_handling_disabled">Открытие ссылок отключено для %1$s</string>
+    <string name="msg_domain_enabled">Включён домен %1$s</string>
+    <string name="msg_domain_disabled">Отключён домен %1$s</string>
+    <string name="msg_all_domains_enabled">Все домены включены для %1$s</string>
+    <string name="msg_domains_updated">Успешно обновлено доменов: %1$d</string>
+    <string name="msg_domains_updated_partial">Обновлено %1$d из %2$d доменов (пропущено %3$d, занятых другими приложениями)</string>
+    <string name="msg_force_approved_success">Ссылки приложения принудительно одобрены</string>
+    <string name="msg_force_approved_app">Ссылки %1$s принудительно одобрены</string>
+    <string name="msg_conflicts_resolved">Конфликтующие приложения отключены, %1$s одобрено</string>
+    <string name="msg_reset_success">Ссылки приложения сброшены</string>
+    <string name="msg_reset_app">Ссылки %1$s сброшены</string>
+    <string name="msg_reverify_sent">Запрос на перепроверку отправлен в Android</string>
+
+    <!-- Errors -->
+    <string name="error_unexpected">Непредвиденная ошибка: %1$s</string>
+    <string name="error_invalid_package">Недопустимое имя пакета: %1$s</string>
+    <string name="error_invalid_url">Введите корректный URL HTTP или HTTPS</string>
+    <string name="error_command_rejected">Команда отклонена политикой безопасности</string>
+    <string name="error_command_timeout">Превышено время ожидания команды (20 с)</string>
+    <string name="error_command_failed_exit">Ошибка команды (код %1$d)</string>
+    <string name="error_exit_code">код выхода %1$d</string>
+    <string name="error_pm_get_links_failed">Не удалось прочитать ссылки: %1$s</string>
+    <string name="error_enable_links_failed">Не удалось включить открытие ссылок (код %1$d)</string>
+    <string name="error_no_domains_updated">Не удалось обновить ни один домен: %1$s</string>
+    <string name="error_reset_failed">Не удалось сбросить ссылки (код %1$d)</string>
+    <string name="error_reverify_failed">Не удалось перепроверить ссылки (код %1$d)</string>
+    <string name="error_inspect_package_failed">Не удалось проверить пакет: %1$s</string>
+    <string name="error_load_links_failed">Не удалось загрузить ссылки: %1$s</string>
+    <string name="error_action_failed">Ошибка действия: %1$s</string>
+    <string name="error_launch_app_failed">Не удалось запустить это приложение</string>
+    <string name="error_open_file_failed">Не удалось открыть выбранный файл</string>
+    <string name="error_export_failed">Ошибка экспорта: %1$s</string>
+    <string name="error_import_failed">Ошибка импорта: %1$s</string>
+    <string name="error_backup_too_large">Файл резервной копии превышает лимит 2 МБ</string>
+    <string name="error_shizuku_bind_failed">Не удалось подключиться к службе Shizuku Shell</string>
+    <string name="error_shizuku_outdated">Версия Shizuku устарела; пожалуйста, обновите её</string>
+    <string name="error_shizuku_permission_request">Не удалось запросить разрешение</string>
+    <string name="error_shizuku_service_start">Не удалось запустить службу Shell</string>
+    <string name="error_shizuku_stopped">Shizuku остановлен; перезапустите его в приложении Shizuku</string>
+    <string name="error_shizuku_process_create">Не удалось создать процесс Shizuku</string>
+    <string name="error_shizuku_exec_failed">Не удалось выполнить команду через Shizuku; убедитесь, что он запущен и авторизован</string>
+</resources>

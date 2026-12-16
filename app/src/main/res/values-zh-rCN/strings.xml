@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources>
+    <string name="app_tagline">通过 Shizuku 免 Root 管理与修复 Android 应用链接。</string>
+
+    <!-- Common actions -->
+    <string name="action_about">关于</string>
+    <string name="action_about_updates">关于与更新</string>
+    <string name="action_back">返回</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_clear">清除</string>
+    <string name="action_close">关闭</string>
+    <string name="action_enable_all">全部启用</string>
+    <string name="action_export_backup">导出备份 (JSON)</string>
+    <string name="action_force_approve">强制批准</string>
+    <string name="action_import_backup">导入备份 (JSON)</string>
+    <string name="action_inspect_package">检查包名：%1$s</string>
+    <string name="action_more_options">更多选项</string>
+    <string name="action_ok">确定</string>
+    <string name="action_open_app">打开应用</string>
+    <string name="action_paste">粘贴</string>
+    <string name="action_recheck">重新检查</string>
+    <string name="action_refresh">刷新</string>
+    <string name="action_refresh_status">刷新状态</string>
+    <string name="action_reset">重置</string>
+    <string name="action_resolve_conflicts">禁用冲突应用并批准此应用</string>
+    <string name="action_retry">重试</string>
+    <string name="action_reverify">重新验证</string>
+    <string name="action_shell_logs">命令日志</string>
+    <string name="action_show_all_apps">显示全部应用</string>
+    <string name="action_system_app_settings">系统应用设置</string>
+    <string name="action_system_open_by_default">系统默认打开设置</string>
+    <string name="action_test_link">测试链接</string>
+    <string name="action_try_link">打开链接</string>
+
+    <!-- Filters & main list -->
+    <string name="filter_my_apps">我的应用</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_unverified">未验证 (1024)</string>
+    <string name="filter_conflicts">冲突</string>
+    <string name="filter_with_count">%1$s (%2$d)</string>
+    <string name="main_subtitle_apps_count">%1$d 个支持链接的应用</string>
+    <string name="main_subtitle_with_conflicts">%1$d 个应用 · %2$d 个冲突</string>
+    <string name="search_placeholder">按名称、包名或域名搜索…</string>
+    <string name="loading_app_links">正在读取系统应用链接数据库…</string>
+    <string name="empty_matching_apps">未找到匹配的应用</string>
+    <string name="section_direct_inspect">已安装应用 — 直接检查</string>
+    <string name="direct_inspect_hint">点按以直接检查并管理此包的链接</string>
+
+    <!-- Badges -->
+    <string name="badge_active_ratio">已启用 (%1$d/%2$d)</string>
+    <string name="badge_disabled">已禁用</string>
+    <string name="badge_unverified_count">未验证：%1$d</string>
+    <string name="badge_conflict_count">冲突 (%1$d)</string>
+    <string name="badge_conflict_single">冲突</string>
+    <string name="badge_default">默认</string>
+    <string name="badge_system">系统</string>
+
+    <!-- App detail screen -->
+    <string name="detail_open_supported_links">打开支持的链接</string>
+    <string name="detail_open_supported_links_desc">允许 Android 使用此应用打开已验证或已选中的网址</string>
+    <string name="detail_conflict_title">与其他应用冲突</string>
+    <string name="detail_conflict_body">以下应用当前占用了部分相同域名：%1$s。Android 同一时间仅允许一个应用处理同一链接。</string>
+    <string name="detail_supported_domains">支持的域名 (%1$d)</string>
+    <string name="detail_no_domains">系统未报告此包的任何网页域名。</string>
+    <string name="detail_maintenance_section">工具与系统设置</string>
+    <string name="reset_confirm_title">重置应用链接？</string>
+    <string name="reset_confirm_body">这将把 %1$s 的链接验证状态和域名选择恢复为 Android 默认设置。</string>
+
+    <!-- Domain states -->
+    <string name="domain_state_verified">已验证</string>
+    <string name="domain_state_approved">已强制批准</string>
+    <string name="domain_state_system">系统配置</string>
+    <string name="domain_state_user_enabled">用户已启用</string>
+    <string name="domain_state_user_disabled">用户已禁用</string>
+    <string name="domain_state_unverified_code">未验证 (%1$s)</string>
+    <string name="domain_state_none">未选择</string>
+
+    <!-- Shizuku setup -->
+    <string name="shizuku_checking">正在检查 Shizuku 状态…</string>
+    <string name="shizuku_connecting">正在连接 Shizuku Shell 服务…</string>
+    <string name="shizuku_not_installed_title">未安装 Shizuku</string>
+    <string name="shizuku_not_installed_body">LinkFix 借助 Shizuku 以 ADB Shell 权限管理 Android 应用链接——无需 Root，也无需电脑。</string>
+    <string name="shizuku_download">从 Google Play 获取 Shizuku</string>
+    <string name="shizuku_not_running_title">Shizuku 未运行</string>
+    <string name="shizuku_not_running_body">请打开 Shizuku 并通过无线调试启动服务（荣耀/华为设备请在开发者选项中开启“仅充电模式下允许 ADB 调试”），然后返回此处。</string>
+    <string name="shizuku_open">打开 Shizuku</string>
+    <string name="shizuku_permission_title">需要 Shizuku 权限</string>
+    <string name="shizuku_permission_body">Shizuku 正在运行。请授予 LinkFix 权限，以便通过 ADB Shell 读取和更新应用链接。</string>
+    <string name="shizuku_grant_permission">授予权限</string>
+    <string name="shizuku_error_title">连接失败</string>
+
+    <!-- Test link sheet -->
+    <string name="test_link_title">测试链接</string>
+    <string name="test_link_subtitle">粘贴任意 HTTP/HTTPS 网址，查看 Android 实际会打开哪个应用。</string>
+    <string name="test_link_placeholder">https://youtu.be/…</string>
+    <string name="test_link_check">检查处理应用</string>
+    <string name="test_link_default_handler">默认处理应用</string>
+    <string name="test_link_no_handler">没有已安装的应用可处理此网址。</string>
+    <string name="test_link_system_chooser">Android 应用选择器</string>
+    <string name="test_link_system_chooser_desc">Android 每次都会询问你要使用哪个应用。</string>
+    <string name="test_link_launch">立即打开链接</string>
+    <string name="test_link_all_handlers">所有匹配的应用 (%1$d)</string>
+
+    <!-- Backup import/export -->
+    <string name="import_summary_title">备份已恢复</string>
+    <string name="import_summary_restored">已恢复</string>
+    <string name="import_summary_skipped_missing">已跳过（未安装）</string>
+    <string name="import_summary_skipped_invalid">已跳过（无效）</string>
+    <string name="import_summary_failed">失败</string>
+
+    <!-- About sheet -->
+    <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_description">开源 Android 应用链接管理器。通过 Shizuku 恢复受限定制系统与修改版应用的链接控制权。</string>
+    <string name="about_check_updates">检查更新</string>
+    <string name="about_releases_subtitle">打开 GitHub 发布页面</string>
+    <string name="about_github_repo">GitHub 仓库</string>
+    <string name="about_license_title">许可证</string>
+    <string name="about_license_value">GNU 通用公共许可证 v3.0 (GPLv3)</string>
+
+    <!-- Logs & crash dialogs -->
+    <string name="logs_title">Shell 命令日志</string>
+    <string name="logs_empty">尚未执行任何命令。</string>
+    <string name="logs_copy">复制日志</string>
+    <string name="log_no_output">（无输出）</string>
+    <string name="log_line_count">（%1$d 行）</string>
+    <string name="crash_report_title">上次崩溃报告</string>
+    <string name="crash_report_copy_close">复制并关闭</string>
+
+    <!-- Status messages -->
+    <string name="msg_logs_copied">日志已复制到剪贴板</string>
+    <string name="msg_export_success">备份导出成功</string>
+    <string name="msg_link_handling_enabled">已为 %1$s 启用打开链接</string>
+    <string name="msg_link_handling_disabled">已为 %1$s 禁用打开链接</string>
+    <string name="msg_domain_enabled">已启用 %1$s</string>
+    <string name="msg_domain_disabled">已禁用 %1$s</string>
+    <string name="msg_all_domains_enabled">已为 %1$s 启用全部域名</string>
+    <string name="msg_domains_updated">已成功更新 %1$d 个域名</string>
+    <string name="msg_domains_updated_partial">已更新 %1$d/%2$d 个域名（已跳过 %3$d 个被其他应用占用的域名）</string>
+    <string name="msg_force_approved_success">已成功强制批准应用链接</string>
+    <string name="msg_force_approved_app">已强制批准 %1$s 的链接</string>
+    <string name="msg_conflicts_resolved">已禁用冲突应用并批准 %1$s</string>
+    <string name="msg_reset_success">应用链接已重置</string>
+    <string name="msg_reset_app">已重置 %1$s 的链接</string>
+    <string name="msg_reverify_sent">已向 Android 发送重新验证请求</string>
+
+    <!-- Errors -->
+    <string name="error_unexpected">意外错误：%1$s</string>
+    <string name="error_invalid_package">无效包名：%1$s</string>
+    <string name="error_invalid_url">请输入有效的 HTTP 或 HTTPS 网址</string>
+    <string name="error_command_rejected">命令已被安全策略拒绝</string>
+    <string name="error_command_timeout">命令在 20 秒后超时</string>
+    <string name="error_command_failed_exit">命令失败（退出码 %1$d）</string>
+    <string name="error_exit_code">退出码 %1$d</string>
+    <string name="error_pm_get_links_failed">读取应用链接失败：%1$s</string>
+    <string name="error_enable_links_failed">启用链接处理失败（退出码 %1$d）</string>
+    <string name="error_no_domains_updated">无法更新任何域名：%1$s</string>
+    <string name="error_reset_failed">重置链接失败（退出码 %1$d）</string>
+    <string name="error_reverify_failed">重新验证链接失败（退出码 %1$d）</string>
+    <string name="error_inspect_package_failed">检查包失败：%1$s</string>
+    <string name="error_load_links_failed">加载应用链接失败：%1$s</string>
+    <string name="error_action_failed">操作失败：%1$s</string>
+    <string name="error_launch_app_failed">无法启动此应用</string>
+    <string name="error_open_file_failed">无法打开所选文件</string>
+    <string name="error_export_failed">导出失败：%1$s</string>
+    <string name="error_import_failed">导入失败：%1$s</string>
+    <string name="error_backup_too_large">备份文件超过 2 MB 限制</string>
+    <string name="error_shizuku_bind_failed">无法连接到 Shizuku Shell 服务</string>
+    <string name="error_shizuku_outdated">Shizuku 版本过旧，请更新</string>
+    <string name="error_shizuku_permission_request">请求权限失败</string>
+    <string name="error_shizuku_service_start">无法启动 Shell 服务</string>
+    <string name="error_shizuku_stopped">Shizuku 已停止运行，请在 Shizuku 应用中重新启动</string>
+    <string name="error_shizuku_process_create">无法创建 Shizuku 进程</string>
+    <string name="error_shizuku_exec_failed">无法通过 Shizuku 执行命令；请确保其正在运行并已授权</string>
+</resources>

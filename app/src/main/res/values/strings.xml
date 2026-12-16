@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources>
+    <string name="app_name" translatable="false">LinkFix</string>
+    <string name="app_tagline">Manage and repair Android App Links without root via Shizuku.</string>
+
+    <!-- Common actions -->
+    <string name="action_about">About</string>
+    <string name="action_about_updates">About &amp; updates</string>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_close">Close</string>
+    <string name="action_enable_all">Enable all</string>
+    <string name="action_export_backup">Export backup (JSON)</string>
+    <string name="action_force_approve">Force approve</string>
+    <string name="action_import_backup">Import backup (JSON)</string>
+    <string name="action_inspect_package">Inspect package: %1$s</string>
+    <string name="action_more_options">More options</string>
+    <string name="action_ok">OK</string>
+    <string name="action_open_app">Open app</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_recheck">Check again</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_refresh_status">Refresh status</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_resolve_conflicts">Disable conflicting &amp; approve this app</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_reverify">Re-verify</string>
+    <string name="action_shell_logs">Shell logs</string>
+    <string name="action_show_all_apps">Show all apps</string>
+    <string name="action_system_app_settings">System app settings</string>
+    <string name="action_system_open_by_default">System open-by-default settings</string>
+    <string name="action_test_link">Test link</string>
+    <string name="action_try_link">Open link</string>
+
+    <!-- Filters & main list -->
+    <string name="filter_my_apps">My apps</string>
+    <string name="filter_all">All</string>
+    <string name="filter_unverified">Unverified (1024)</string>
+    <string name="filter_conflicts">Conflicts</string>
+    <string name="filter_with_count">%1$s (%2$d)</string>
+    <string name="main_subtitle_apps_count">%1$d apps with links</string>
+    <string name="main_subtitle_with_conflicts">%1$d apps · %2$d conflicts</string>
+    <string name="search_placeholder">Search by name, package, or domain…</string>
+    <string name="loading_app_links">Reading system App Links database…</string>
+    <string name="empty_matching_apps">No matching apps found</string>
+    <string name="section_direct_inspect">Installed apps — inspect directly</string>
+    <string name="direct_inspect_hint">Tap to inspect and manage links for this package</string>
+
+    <!-- Badges -->
+    <string name="badge_active_ratio">Active (%1$d/%2$d)</string>
+    <string name="badge_disabled">Disabled</string>
+    <string name="badge_unverified_count">Unverified: %1$d</string>
+    <string name="badge_conflict_count">Conflict (%1$d)</string>
+    <string name="badge_conflict_single">Conflict</string>
+    <string name="badge_default">Default</string>
+    <string name="badge_system">System</string>
+
+    <!-- App detail screen -->
+    <string name="detail_open_supported_links">Open supported links</string>
+    <string name="detail_open_supported_links_desc">Allow Android to open verified or selected URLs in this app</string>
+    <string name="detail_conflict_title">Conflict with another app</string>
+    <string name="detail_conflict_body">The following app(s) currently claim some of the same domains: %1$s. Android only allows one app to handle a given link at a time.</string>
+    <string name="detail_supported_domains">Supported domains (%1$d)</string>
+    <string name="detail_no_domains">No web domains were reported for this package.</string>
+    <string name="detail_maintenance_section">Tools &amp; system settings</string>
+    <string name="reset_confirm_title">Reset app links?</string>
+    <string name="reset_confirm_body">This will reset link verification and domain selections for %1$s back to Android defaults.</string>
+
+    <!-- Domain states -->
+    <string name="domain_state_verified">Verified</string>
+    <string name="domain_state_approved">Force approved</string>
+    <string name="domain_state_system">System configured</string>
+    <string name="domain_state_user_enabled">Enabled by user</string>
+    <string name="domain_state_user_disabled">Disabled by user</string>
+    <string name="domain_state_unverified_code">Unverified (%1$s)</string>
+    <string name="domain_state_none">Not selected</string>
+
+    <!-- Shizuku setup -->
+    <string name="shizuku_checking">Checking Shizuku status…</string>
+    <string name="shizuku_connecting">Connecting to Shizuku shell service…</string>
+    <string name="shizuku_not_installed_title">Shizuku is not installed</string>
+    <string name="shizuku_not_installed_body">LinkFix uses Shizuku to manage Android App Links with ADB shell permissions — no root or computer required.</string>
+    <string name="shizuku_download">Get Shizuku on Google Play</string>
+    <string name="shizuku_not_running_title">Shizuku is not running</string>
+    <string name="shizuku_not_running_body">Open Shizuku and start the service via Wireless debugging (on HONOR/Huawei, enable “Allow ADB debugging in charge only mode” in Developer options), then return here.</string>
+    <string name="shizuku_open">Open Shizuku</string>
+    <string name="shizuku_permission_title">Shizuku permission required</string>
+    <string name="shizuku_permission_body">Shizuku is running. Grant LinkFix permission to read and update App Links via ADB shell.</string>
+    <string name="shizuku_grant_permission">Grant permission</string>
+    <string name="shizuku_error_title">Connection failed</string>
+
+    <!-- Test link sheet -->
+    <string name="test_link_title">Test link</string>
+    <string name="test_link_subtitle">Paste any HTTP/HTTPS URL to see which app Android will open.</string>
+    <string name="test_link_placeholder">https://youtu.be/…</string>
+    <string name="test_link_check">Check handler</string>
+    <string name="test_link_default_handler">Default handler</string>
+    <string name="test_link_no_handler">No installed app can handle this URL.</string>
+    <string name="test_link_system_chooser">Android chooser dialog</string>
+    <string name="test_link_system_chooser_desc">Android will ask you which app to use each time.</string>
+    <string name="test_link_launch">Launch link</string>
+    <string name="test_link_all_handlers">All matching apps (%1$d)</string>
+
+    <!-- Backup import/export -->
+    <string name="import_summary_title">Backup restored</string>
+    <string name="import_summary_restored">Restored</string>
+    <string name="import_summary_skipped_missing">Skipped (not installed)</string>
+    <string name="import_summary_skipped_invalid">Skipped (invalid)</string>
+    <string name="import_summary_failed">Failed</string>
+
+    <!-- About sheet -->
+    <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_description">Open-source App Links manager for Android. Built to restore link control on restricted OEM skins and patched apps via Shizuku.</string>
+    <string name="about_check_updates">Check for updates</string>
+    <string name="about_releases_subtitle">Open GitHub Releases</string>
+    <string name="about_github_repo">GitHub repository</string>
+    <string name="about_license_title">License</string>
+    <string name="about_license_value">GNU General Public License v3.0</string>
+
+    <!-- Logs & crash dialogs -->
+    <string name="logs_title">Shell command logs</string>
+    <string name="logs_empty">No commands have been executed yet.</string>
+    <string name="logs_copy">Copy logs</string>
+    <string name="log_no_output">(no output)</string>
+    <string name="log_line_count">(%1$d lines)</string>
+    <string name="crash_report_title">Last crash report</string>
+    <string name="crash_report_copy_close">Copy &amp; close</string>
+
+    <!-- Status messages -->
+    <string name="msg_logs_copied">Logs copied to clipboard</string>
+    <string name="msg_export_success">Backup exported successfully</string>
+    <string name="msg_link_handling_enabled">Enabled opening links for %1$s</string>
+    <string name="msg_link_handling_disabled">Disabled opening links for %1$s</string>
+    <string name="msg_domain_enabled">Enabled %1$s</string>
+    <string name="msg_domain_disabled">Disabled %1$s</string>
+    <string name="msg_all_domains_enabled">Enabled all domains for %1$s</string>
+    <string name="msg_domains_updated">Updated %1$d domain(s) successfully</string>
+    <string name="msg_domains_updated_partial">Updated %1$d of %2$d domains (skipped %3$d claimed by other apps)</string>
+    <string name="msg_force_approved_success">Force approved app links successfully</string>
+    <string name="msg_force_approved_app">Force approved links for %1$s</string>
+    <string name="msg_conflicts_resolved">Disabled conflicting apps and approved %1$s</string>
+    <string name="msg_reset_success">App links reset</string>
+    <string name="msg_reset_app">Reset links for %1$s</string>
+    <string name="msg_reverify_sent">Re-verification request sent to Android</string>
+
+    <!-- Errors -->
+    <string name="error_unexpected">Unexpected error: %1$s</string>
+    <string name="error_invalid_package">Invalid package name: %1$s</string>
+    <string name="error_invalid_url">Enter a valid HTTP or HTTPS URL</string>
+    <string name="error_command_rejected">Command rejected by security policy</string>
+    <string name="error_command_timeout">Command timed out after 20 seconds</string>
+    <string name="error_command_failed_exit">Command failed (exit %1$d)</string>
+    <string name="error_exit_code">exit code %1$d</string>
+    <string name="error_pm_get_links_failed">Failed to read app links: %1$s</string>
+    <string name="error_enable_links_failed">Failed to enable link handling (exit %1$d)</string>
+    <string name="error_no_domains_updated">No domains could be updated: %1$s</string>
+    <string name="error_reset_failed">Failed to reset links (exit %1$d)</string>
+    <string name="error_reverify_failed">Failed to re-verify links (exit %1$d)</string>
+    <string name="error_inspect_package_failed">Failed to inspect package: %1$s</string>
+    <string name="error_load_links_failed">Failed to load app links: %1$s</string>
+    <string name="error_action_failed">Action failed: %1$s</string>
+    <string name="error_launch_app_failed">Unable to launch this app</string>
+    <string name="error_open_file_failed">Could not open the selected file</string>
+    <string name="error_export_failed">Export failed: %1$s</string>
+    <string name="error_import_failed">Import failed: %1$s</string>
+    <string name="error_backup_too_large">Backup file exceeds the 2 MB limit</string>
+    <string name="error_shizuku_bind_failed">Could not connect to the Shizuku shell service</string>
+    <string name="error_shizuku_outdated">Shizuku version is too old; please update it</string>
+    <string name="error_shizuku_permission_request">Failed to request permission</string>
+    <string name="error_shizuku_service_start">Could not start shell service</string>
+    <string name="error_shizuku_stopped">Shizuku stopped running; restart it from the Shizuku app</string>
+    <string name="error_shizuku_process_create">Failed to start Shizuku process</string>
+    <string name="error_shizuku_exec_failed">Could not execute command via Shizuku; make sure it is running and authorized</string>
+</resources>

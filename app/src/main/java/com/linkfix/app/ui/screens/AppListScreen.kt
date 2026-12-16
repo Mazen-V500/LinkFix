@@ -1,0 +1,688 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * This file is part of LinkFix.
+ * LinkFix is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ */
+
+package com.linkfix.app.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.linkfix.app.R
+import com.linkfix.app.model.AppFilter
+import com.linkfix.app.model.AppLinkInfo
+import com.linkfix.app.model.InstalledUserApp
+import com.linkfix.app.security.InputValidator
+import com.linkfix.app.ui.LinkFixUiState
+import com.linkfix.app.ui.components.AppIcon
+import com.linkfix.app.ui.components.LinkFixBrandMark
+import com.linkfix.app.ui.components.LtrContent
+import com.linkfix.app.ui.components.StatusPill
+import com.linkfix.app.ui.theme.SegmentedListShapes
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppListScreen(
+    state: LinkFixUiState,
+    snackbarHostState: SnackbarHostState,
+    onSearchChange: (String) -> Unit,
+    onFilterSelect: (AppFilter) -> Unit,
+    onAppClick: (String) -> Unit,
+    onInspectDirectPackage: (String) -> Unit,
+    onRefresh: (Boolean) -> Unit,
+    onOpenTestLink: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onOpenAbout: () -> Unit
+) {
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val listState = rememberLazyListState()
+    val fabExpanded by remember {
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 40 }
+    }
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    val filteredApps = state.filteredApps
+    val unlistedMatches = state.matchingUnlistedUserApps
+    val trimmedQuery = state.searchQuery.trim()
+    val canInspectQueryDirectly = InputValidator.isValidPackageName(trimmedQuery) &&
+        state.apps.none { it.packageName == trimmedQuery }
+    val userAppCount = state.apps.count { !it.isSystemApp }
+    val conflictAppTotal = state.conflictsByPackage.size
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surface,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                ),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        LinkFixBrandMark(size = 36.dp)
+                        Column {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (conflictAppTotal > 0) {
+                                    stringResource(
+                                        R.string.main_subtitle_with_conflicts,
+                                        state.apps.size,
+                                        conflictAppTotal
+                                    )
+                                } else {
+                                    stringResource(R.string.main_subtitle_apps_count, state.apps.size)
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (conflictAppTotal > 0) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = { onRefresh(false) },
+                        enabled = !state.isLoading && !state.isRefreshing
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.action_refresh)
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.action_more_options)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_test_link)) },
+                                leadingIcon = { Icon(Icons.Rounded.TravelExplore, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenTestLink()
+                                }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_export_backup)) },
+                                leadingIcon = { Icon(Icons.Rounded.Upload, contentDescription = null) },
+                                enabled = state.apps.isNotEmpty() && !state.isActionRunning,
+                                onClick = {
+                                    menuExpanded = false
+                                    onExportBackup()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_import_backup)) },
+                                leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) },
+                                enabled = !state.isActionRunning,
+                                onClick = {
+                                    menuExpanded = false
+                                    onImportBackup()
+                                }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_shell_logs)) },
+                                leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenLogs()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_about_updates)) },
+                                leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenAbout()
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onOpenTestLink,
+                expanded = fabExpanded,
+                shape = MaterialTheme.shapes.large,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.TravelExplore,
+                        contentDescription = null
+                    )
+                },
+                text = { Text(stringResource(R.string.action_test_link)) }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            if (state.isActionRunning) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            // Pill-shaped Material 3 search bar
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                TextField(
+                    value = state.searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.search_placeholder),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.action_clear)
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // Filter chips row (default: My Apps)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppFilter.entries.forEach { filter ->
+                    val count = when (filter) {
+                        AppFilter.USER_APPS -> userAppCount
+                        AppFilter.ALL -> state.apps.size
+                        AppFilter.UNVERIFIED -> state.apps.count { it.hasAnyUnverified }
+                        AppFilter.CONFLICTS -> conflictAppTotal
+                    }
+                    val selected = state.selectedFilter == filter
+                    val isConflictHighlight = filter == AppFilter.CONFLICTS && count > 0
+                    val chipColors = if (isConflictHighlight) {
+                        FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    } else {
+                        FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onFilterSelect(filter) },
+                        shape = CircleShape,
+                        colors = chipColors,
+                        leadingIcon = if (selected) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        label = {
+                            Text(
+                                text = stringResource(
+                                    R.string.filter_with_count,
+                                    stringResource(filter.labelRes),
+                                    count
+                                ),
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                        }
+                    )
+                }
+            }
+
+            if (state.isLoading) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        CircularProgressIndicator(strokeWidth = 3.5.dp)
+                        Text(
+                            text = stringResource(R.string.loading_app_links),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                PullToRefreshBox(
+                    isRefreshing = state.isRefreshing,
+                    onRefresh = { onRefresh(true) },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (filteredApps.isEmpty() && unlistedMatches.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Link,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(44.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                )
+                                Text(
+                                    text = stringResource(R.string.empty_matching_apps),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                if (state.selectedFilter == AppFilter.USER_APPS &&
+                                    state.searchQuery.isBlank() &&
+                                    state.apps.isNotEmpty()
+                                ) {
+                                    FilledTonalButton(
+                                        onClick = { onFilterSelect(AppFilter.ALL) },
+                                        shape = CircleShape
+                                    ) {
+                                        Text(stringResource(R.string.action_show_all_apps))
+                                    }
+                                }
+                                if (canInspectQueryDirectly) {
+                                    FilledTonalButton(
+                                        onClick = { onInspectDirectPackage(trimmedQuery) },
+                                        enabled = !state.isActionRunning,
+                                        shape = CircleShape
+                                    ) {
+                                        Text(stringResource(R.string.action_inspect_package, trimmedQuery))
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 96.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            itemsIndexed(
+                                items = filteredApps,
+                                key = { _, item -> item.packageName }
+                            ) { index, app ->
+                                val conflictCount = state.conflictsByPackage[app.packageName]
+                                    ?.map { it.competingPackage }?.distinct()?.size ?: 0
+                                AppLinkCard(
+                                    app = app,
+                                    conflictAppCount = conflictCount,
+                                    showSystemBadge = state.selectedFilter == AppFilter.ALL && app.isSystemApp,
+                                    shape = SegmentedListShapes.forIndex(index, filteredApps.size),
+                                    onClick = { onAppClick(app.packageName) },
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
+
+                            if (unlistedMatches.isNotEmpty()) {
+                                item(key = "header_unlisted") {
+                                    Text(
+                                        text = stringResource(R.string.section_direct_inspect),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(
+                                            start = 6.dp,
+                                            top = 18.dp,
+                                            bottom = 8.dp
+                                        )
+                                    )
+                                }
+                                itemsIndexed(
+                                    items = unlistedMatches,
+                                    key = { _, item -> "direct_${item.packageName}" }
+                                ) { index, installed ->
+                                    DirectInspectRow(
+                                        app = installed,
+                                        shape = SegmentedListShapes.forIndex(index, unlistedMatches.size),
+                                        enabled = !state.isActionRunning,
+                                        onClick = { onInspectDirectPackage(installed.packageName) }
+                                    )
+                                }
+                            } else if (canInspectQueryDirectly) {
+                                item(key = "direct_query_btn") {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        FilledTonalButton(
+                                            onClick = { onInspectDirectPackage(trimmedQuery) },
+                                            enabled = !state.isActionRunning,
+                                            shape = CircleShape
+                                        ) {
+                                            Text(stringResource(R.string.action_inspect_package, trimmedQuery))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppLinkCard(
+    app: AppLinkInfo,
+    conflictAppCount: Int,
+    showSystemBadge: Boolean,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val hasConflict = conflictAppCount > 0
+    val border = if (hasConflict) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f))
+    } else {
+        null
+    }
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = border,
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppIcon(packageName = app.packageName, size = 46.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = app.appLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                LtrContent {
+                    Text(
+                        text = app.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(7.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StatusPill(
+                        text = if (app.linkHandlingAllowed) {
+                            stringResource(
+                                R.string.badge_active_ratio,
+                                app.activeDomainCount,
+                                app.domains.size
+                            )
+                        } else {
+                            stringResource(R.string.badge_disabled)
+                        },
+                        containerColor = if (app.linkHandlingAllowed) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        contentColor = if (app.linkHandlingAllowed) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+
+                    if (app.unverifiedCount > 0) {
+                        StatusPill(
+                            text = stringResource(R.string.badge_unverified_count, app.unverifiedCount),
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+
+                    if (hasConflict) {
+                        StatusPill(
+                            text = stringResource(R.string.badge_conflict_count, conflictAppCount),
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            showWarning = true
+                        )
+                    }
+
+                    if (showSystemBadge) {
+                        StatusPill(
+                            text = stringResource(R.string.badge_system),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DirectInspectRow(
+    app: InstalledUserApp,
+    shape: Shape,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppIcon(packageName = app.packageName, size = 40.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = app.appLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                LtrContent {
+                    Text(
+                        text = app.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.direct_inspect_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.Link,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+        }
+    }
+}

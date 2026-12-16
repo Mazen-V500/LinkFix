@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources>
+    <string name="app_tagline">Gérez et réparez les liens d\'applications Android sans root via Shizuku.</string>
+
+    <!-- Common actions -->
+    <string name="action_about">À propos</string>
+    <string name="action_about_updates">À propos et mises à jour</string>
+    <string name="action_back">Retour</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_clear">Effacer</string>
+    <string name="action_close">Fermer</string>
+    <string name="action_enable_all">Tout activer</string>
+    <string name="action_export_backup">Exporter une sauvegarde (JSON)</string>
+    <string name="action_force_approve">Forcer l\'approbation</string>
+    <string name="action_import_backup">Importer une sauvegarde (JSON)</string>
+    <string name="action_inspect_package">Inspecter le paquet : %1$s</string>
+    <string name="action_more_options">Plus d\'options</string>
+    <string name="action_ok">OK</string>
+    <string name="action_open_app">Ouvrir l\'application</string>
+    <string name="action_paste">Coller</string>
+    <string name="action_recheck">Vérifier à nouveau</string>
+    <string name="action_refresh">Actualiser</string>
+    <string name="action_refresh_status">Actualiser l\'état</string>
+    <string name="action_reset">Réinitialiser</string>
+    <string name="action_resolve_conflicts">Désactiver les conflits et approuver cette app</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_reverify">Revérifier</string>
+    <string name="action_shell_logs">Journal des commandes</string>
+    <string name="action_show_all_apps">Afficher toutes les apps</string>
+    <string name="action_system_app_settings">Paramètres système de l\'application</string>
+    <string name="action_system_open_by_default">Paramètres d\'ouverture par défaut</string>
+    <string name="action_test_link">Tester un lien</string>
+    <string name="action_try_link">Ouvrir le lien</string>
+
+    <!-- Filters & main list -->
+    <string name="filter_my_apps">Mes apps</string>
+    <string name="filter_all">Toutes</string>
+    <string name="filter_unverified">Non vérifiées (1024)</string>
+    <string name="filter_conflicts">Conflits</string>
+    <string name="filter_with_count">%1$s (%2$d)</string>
+    <string name="main_subtitle_apps_count">%1$d applications avec liens</string>
+    <string name="main_subtitle_with_conflicts">%1$d apps · %2$d conflits</string>
+    <string name="search_placeholder">Rechercher par nom, paquet ou domaine…</string>
+    <string name="loading_app_links">Lecture de la base de données des liens système…</string>
+    <string name="empty_matching_apps">Aucune application correspondante</string>
+    <string name="section_direct_inspect">Apps installées — inspection directe</string>
+    <string name="direct_inspect_hint">Appuyez pour inspecter et gérer les liens de ce paquet</string>
+
+    <!-- Badges -->
+    <string name="badge_active_ratio">Actif (%1$d/%2$d)</string>
+    <string name="badge_disabled">Désactivé</string>
+    <string name="badge_unverified_count">Non vérifiés : %1$d</string>
+    <string name="badge_conflict_count">Conflit (%1$d)</string>
+    <string name="badge_conflict_single">Conflit</string>
+    <string name="badge_default">Par défaut</string>
+    <string name="badge_system">Système</string>
+
+    <!-- App detail screen -->
+    <string name="detail_open_supported_links">Ouvrir les liens pris en charge</string>
+    <string name="detail_open_supported_links_desc">Autoriser Android à ouvrir les URL vérifiées ou sélectionnées dans cette app</string>
+    <string name="detail_conflict_title">Conflit avec une autre application</string>
+    <string name="detail_conflict_body">Les applications suivantes revendiquent actuellement certains des mêmes domaines : %1$s. Android n\'autorise qu\'une seule application à ouvrir un même lien.</string>
+    <string name="detail_supported_domains">Domaines pris en charge (%1$d)</string>
+    <string name="detail_no_domains">Aucun domaine web signalé pour ce paquet.</string>
+    <string name="detail_maintenance_section">Outils et paramètres système</string>
+    <string name="reset_confirm_title">Réinitialiser les liens de l\'app ?</string>
+    <string name="reset_confirm_body">Cela réinitialisera la vérification des liens et les sélections de domaines pour %1$s aux valeurs par défaut d\'Android.</string>
+
+    <!-- Domain states -->
+    <string name="domain_state_verified">Vérifié</string>
+    <string name="domain_state_approved">Approuvé de force</string>
+    <string name="domain_state_system">Configuré par le système</string>
+    <string name="domain_state_user_enabled">Activé par l\'utilisateur</string>
+    <string name="domain_state_user_disabled">Désactivé par l\'utilisateur</string>
+    <string name="domain_state_unverified_code">Non vérifié (%1$s)</string>
+    <string name="domain_state_none">Non sélectionné</string>
+
+    <!-- Shizuku setup -->
+    <string name="shizuku_checking">Vérification de l\'état de Shizuku…</string>
+    <string name="shizuku_connecting">Connexion au service Shizuku Shell…</string>
+    <string name="shizuku_not_installed_title">Shizuku n\'est pas installé</string>
+    <string name="shizuku_not_installed_body">LinkFix utilise Shizuku pour gérer les liens d\'applications Android avec les privilèges ADB Shell, sans root ni ordinateur.</string>
+    <string name="shizuku_download">Télécharger Shizuku sur Google Play</string>
+    <string name="shizuku_not_running_title">Shizuku n\'est pas démarré</string>
+    <string name="shizuku_not_running_body">Ouvrez Shizuku et démarrez le service via le débogage sans fil (sur HONOR/Huawei, activez « Autoriser le débogage ADB en mode charge uniquement » dans les options pour les développeurs), puis revenez ici.</string>
+    <string name="shizuku_open">Ouvrir Shizuku</string>
+    <string name="shizuku_permission_title">Autorisation Shizuku requise</string>
+    <string name="shizuku_permission_body">Shizuku est actif. Autorisez LinkFix à lire et modifier les liens d\'applications via ADB Shell.</string>
+    <string name="shizuku_grant_permission">Accorder l\'autorisation</string>
+    <string name="shizuku_error_title">Échec de la connexion</string>
+
+    <!-- Test link sheet -->
+    <string name="test_link_title">Tester un lien</string>
+    <string name="test_link_subtitle">Collez une URL HTTP/HTTPS pour voir quelle application Android ouvrira.</string>
+    <string name="test_link_placeholder">https://youtu.be/…</string>
+    <string name="test_link_check">Vérifier le gestionnaire</string>
+    <string name="test_link_default_handler">Application par défaut</string>
+    <string name="test_link_no_handler">Aucune application installée ne peut ouvrir cette URL.</string>
+    <string name="test_link_system_chooser">Sélecteur Android</string>
+    <string name="test_link_system_chooser_desc">Android vous demandera à chaque fois quelle application utiliser.</string>
+    <string name="test_link_launch">Ouvrir le lien</string>
+    <string name="test_link_all_handlers">Toutes les apps compatibles (%1$d)</string>
+
+    <!-- Backup import/export -->
+    <string name="import_summary_title">Sauvegarde restaurée</string>
+    <string name="import_summary_restored">Restaurées</string>
+    <string name="import_summary_skipped_missing">Ignorées (non installées)</string>
+    <string name="import_summary_skipped_invalid">Ignorées (non valides)</string>
+    <string name="import_summary_failed">Échecs</string>
+
+    <!-- About sheet -->
+    <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_description">Gestionnaire open source de liens d\'applications pour Android. Conçu pour restaurer le contrôle des liens sur les surcouches restreintes et les applications patchées via Shizuku.</string>
+    <string name="about_check_updates">Rechercher des mises à jour</string>
+    <string name="about_releases_subtitle">Ouvrir les versions GitHub</string>
+    <string name="about_github_repo">Dépôt GitHub</string>
+    <string name="about_license_title">Licence</string>
+    <string name="about_license_value">Licence publique générale GNU v3.0 (GPLv3)</string>
+
+    <!-- Logs & crash dialogs -->
+    <string name="logs_title">Journal des commandes Shell</string>
+    <string name="logs_empty">Aucune commande n\'a encore été exécutée.</string>
+    <string name="logs_copy">Copier le journal</string>
+    <string name="log_no_output">(aucune sortie)</string>
+    <string name="log_line_count">(%1$d lignes)</string>
+    <string name="crash_report_title">Dernier rapport de plantage</string>
+    <string name="crash_report_copy_close">Copier et fermer</string>
+
+    <!-- Status messages -->
+    <string name="msg_logs_copied">Journal copié dans le presse-papiers</string>
+    <string name="msg_export_success">Sauvegarde exportée avec succès</string>
+    <string name="msg_link_handling_enabled">Ouverture des liens activée pour %1$s</string>
+    <string name="msg_link_handling_disabled">Ouverture des liens désactivée pour %1$s</string>
+    <string name="msg_domain_enabled">%1$s activé</string>
+    <string name="msg_domain_disabled">%1$s désactivé</string>
+    <string name="msg_all_domains_enabled">Tous les domaines activés pour %1$s</string>
+    <string name="msg_domains_updated">%1$d domaine(s) mis à jour avec succès</string>
+    <string name="msg_domains_updated_partial">%1$d domaine(s) sur %2$d mis à jour (%3$d ignorés car détenus par d\'autres apps)</string>
+    <string name="msg_force_approved_success">Liens de l\'application approuvés avec succès</string>
+    <string name="msg_force_approved_app">Liens approuvés de force pour %1$s</string>
+    <string name="msg_conflicts_resolved">Apps en conflit désactivées et %1$s approuvée</string>
+    <string name="msg_reset_success">Liens de l\'application réinitialisés</string>
+    <string name="msg_reset_app">Liens réinitialisés pour %1$s</string>
+    <string name="msg_reverify_sent">Demande de revérification envoyée à Android</string>
+
+    <!-- Errors -->
+    <string name="error_unexpected">Erreur inattendue : %1$s</string>
+    <string name="error_invalid_package">Nom de paquet invalide : %1$s</string>
+    <string name="error_invalid_url">Saisissez une URL HTTP ou HTTPS valide</string>
+    <string name="error_command_rejected">Commande rejetée par la politique de sécurité</string>
+    <string name="error_command_timeout">Délai d\'exécution dépassé (20 secondes)</string>
+    <string name="error_command_failed_exit">Échec de la commande (code %1$d)</string>
+    <string name="error_exit_code">code de sortie %1$d</string>
+    <string name="error_pm_get_links_failed">Impossible de lire les liens : %1$s</string>
+    <string name="error_enable_links_failed">Impossible d\'activer l\'ouverture des liens (code %1$d)</string>
+    <string name="error_no_domains_updated">Aucun domaine n\'a pu être mis à jour : %1$s</string>
+    <string name="error_reset_failed">Échec de la réinitialisation des liens (code %1$d)</string>
+    <string name="error_reverify_failed">Échec de la revérification des liens (code %1$d)</string>
+    <string name="error_inspect_package_failed">Impossible d\'inspecter le paquet : %1$s</string>
+    <string name="error_load_links_failed">Impossible de charger les liens : %1$s</string>
+    <string name="error_action_failed">Échec de l\'action : %1$s</string>
+    <string name="error_launch_app_failed">Impossible de lancer cette application</string>
+    <string name="error_open_file_failed">Impossible d\'ouvrir le fichier sélectionné</string>
+    <string name="error_export_failed">Échec de l\'exportation : %1$s</string>
+    <string name="error_import_failed">Échec de l\'importation : %1$s</string>
+    <string name="error_backup_too_large">Le fichier de sauvegarde dépasse la limite de 2 Mo</string>
+    <string name="error_shizuku_bind_failed">Impossible de se connecter au service Shizuku Shell</string>
+    <string name="error_shizuku_outdated">La version de Shizuku est trop ancienne ; veuillez la mettre à jour</string>
+    <string name="error_shizuku_permission_request">Échec de la demande d\'autorisation</string>
+    <string name="error_shizuku_service_start">Impossible de démarrer le service Shell</string>
+    <string name="error_shizuku_stopped">Shizuku s\'est arrêté ; redémarrez-le depuis l\'application Shizuku</string>
+    <string name="error_shizuku_process_create">Impossible de créer le processus Shizuku</string>
+    <string name="error_shizuku_exec_failed">Impossible d\'exécuter la commande via Shizuku ; vérifiez qu\'il est actif et autorisé</string>
+</resources>

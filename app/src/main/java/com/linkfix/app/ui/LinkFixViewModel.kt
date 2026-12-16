@@ -1,0 +1,601 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * This file is part of LinkFix.
+ * LinkFix is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ */
+
+package com.linkfix.app.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.linkfix.app.BuildConfig
+import com.linkfix.app.LinkFixApplication
+import com.linkfix.app.R
+import com.linkfix.app.data.AppLinksParser
+import com.linkfix.app.data.AppLinksRepository
+import com.linkfix.app.data.BackupCodec
+import com.linkfix.app.model.AppFilter
+import com.linkfix.app.model.AppLinkInfo
+import com.linkfix.app.model.BackupImportSummary
+import com.linkfix.app.model.DomainConflict
+import com.linkfix.app.model.InstalledUserApp
+import com.linkfix.app.model.LinkTestResult
+import com.linkfix.app.shizuku.ShizukuManager
+import com.linkfix.app.shizuku.ShizukuStatus
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.util.Locale
+
+data class LinkFixUiState(
+    val shizukuStatus: ShizukuStatus = ShizukuStatus.Checking,
+    val apps: List<AppLinkInfo> = emptyList(),
+    val installedUserApps: List<InstalledUserApp> = emptyList(),
+    val conflictsByPackage: Map<String, List<DomainConflict>> = emptyMap(),
+    val searchQuery: String = "",
+    val selectedFilter: AppFilter = AppFilter.USER_APPS,
+    val selectedPackageName: String? = null,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isActionRunning: Boolean = false,
+    val snackbarMessage: String? = null,
+    val commandLogs: List<String> = emptyList(),
+    val showLogsDialog: Boolean = false,
+    val showAboutSheet: Boolean = false,
+    val showTestLinkSheet: Boolean = false,
+    val testLinkInput: String = "",
+    val isTestingLink: Boolean = false,
+    val testLinkResult: LinkTestResult? = null,
+    val testLinkError: String? = null,
+    val importSummary: BackupImportSummary? = null,
+    val lastCrashTrace: String? = null
+) {
+    val selectedApp: AppLinkInfo?
+        get() = selectedPackageName?.let { pkg -> apps.find { it.packageName == pkg } }
+
+    val filteredApps: List<AppLinkInfo>
+        get() {
+            val q = searchQuery.trim().lowercase(Locale.ROOT)
+            val matched = apps.filter { app ->
+                val matchesFilter = when (selectedFilter) {
+                    AppFilter.USER_APPS -> !app.isSystemApp
+                    AppFilter.ALL -> true
+                    AppFilter.UNVERIFIED -> app.hasAnyUnverified
+                    AppFilter.CONFLICTS -> conflictsByPackage.containsKey(app.packageName)
+                }
+                if (!matchesFilter) return@filter false
+                if (q.isEmpty()) return@filter true
+
+                app.appLabel.lowercase(Locale.ROOT).contains(q) ||
+                    app.packageName.lowercase(Locale.ROOT).contains(q) ||
+                    app.domains.any { it.domain.lowercase(Locale.ROOT).contains(q) }
+            }
+            return AppLinksParser.sortAppsByPriority(
+                apps = matched,
+                conflictsByPackage = conflictsByPackage,
+                prioritizeUserApps = selectedFilter == AppFilter.ALL
+            )
+        }
+
+    val matchingUnlistedUserApps: List<InstalledUserApp>
+        get() {
+            val q = searchQuery.trim().lowercase(Locale.ROOT)
+            if (q.length < 2) return emptyList()
+            val known = apps.mapTo(HashSet()) { it.packageName }
+            return installedUserApps
+                .filter { app ->
+                    app.packageName !in known && (
+                        app.appLabel.lowercase(Locale.ROOT).contains(q) ||
+                            app.packageName.lowercase(Locale.ROOT).contains(q)
+                        )
+                }
+                .take(20)
+        }
+}
+
+class LinkFixViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    private val shizukuManager = ShizukuManager(appContext)
+    private val repository = AppLinksRepository(appContext, shizukuManager)
+
+    private val internalState = MutableStateFlow(
+        LinkFixUiState(lastCrashTrace = LinkFixApplication.getLastCrash(application))
+    )
+
+    private val safeHandler = CoroutineExceptionHandler { _, throwable ->
+        shizukuManager.appendLog("[UNCAUGHT] ${throwable.javaClass.simpleName}: ${throwable.message}")
+        val detail = throwable.message ?: throwable.javaClass.simpleName
+        internalState.update {
+            it.copy(
+                isLoading = false,
+                isRefreshing = false,
+                isActionRunning = false,
+                isTestingLink = false,
+                snackbarMessage = appContext.getString(R.string.error_unexpected, detail)
+            )
+        }
+    }
+
+    val uiState: StateFlow<LinkFixUiState> = combine(
+        shizukuManager.status,
+        shizukuManager.commandLogs,
+        internalState
+    ) { shizukuStatus, logs, state ->
+        state.copy(
+            shizukuStatus = shizukuStatus,
+            commandLogs = logs
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = LinkFixUiState()
+    )
+
+    init {
+        shizukuManager.start()
+        viewModelScope.launch(safeHandler) {
+            shizukuManager.status.collect { status ->
+                if (status is ShizukuStatus.Ready && internalState.value.apps.isEmpty()) {
+                    refreshApps()
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        shizukuManager.stop()
+    }
+
+    fun onResume() = shizukuManager.refreshStatus()
+    fun requestShizukuPermission() = shizukuManager.requestPermission()
+    fun recheckShizuku() = shizukuManager.refreshStatus()
+
+    fun dismissCrashReport() {
+        LinkFixApplication.clearLastCrash(appContext)
+        internalState.update { it.copy(lastCrashTrace = null) }
+    }
+
+    fun setShowLogsDialog(show: Boolean) {
+        internalState.update { it.copy(showLogsDialog = show) }
+    }
+
+    fun setShowAboutSheet(show: Boolean) {
+        internalState.update { it.copy(showAboutSheet = show) }
+    }
+
+    fun openTestLinkSheet(initialUrl: String = "") {
+        internalState.update {
+            it.copy(
+                showTestLinkSheet = true,
+                testLinkInput = initialUrl.ifEmpty { it.testLinkInput },
+                testLinkError = null,
+                testLinkResult = if (initialUrl.isNotEmpty()) null else it.testLinkResult
+            )
+        }
+        if (initialUrl.isNotBlank()) {
+            runTestLink(initialUrl)
+        }
+    }
+
+    fun closeTestLinkSheet() {
+        internalState.update { it.copy(showTestLinkSheet = false) }
+    }
+
+    fun updateTestLinkInput(input: String) {
+        internalState.update { it.copy(testLinkInput = input, testLinkError = null) }
+    }
+
+    fun runTestLink(overrideUrl: String? = null) {
+        val raw = (overrideUrl ?: internalState.value.testLinkInput).trim()
+        if (raw.isEmpty()) {
+            internalState.update {
+                it.copy(
+                    testLinkResult = null,
+                    testLinkError = appContext.getString(R.string.error_invalid_url)
+                )
+            }
+            return
+        }
+        viewModelScope.launch(safeHandler) {
+            internalState.update { it.copy(isTestingLink = true, testLinkError = null) }
+            val result = runCatching { repository.testLink(raw) }.getOrElse { Result.failure(it) }
+            result
+                .onSuccess { res ->
+                    internalState.update {
+                        it.copy(
+                            isTestingLink = false,
+                            testLinkResult = res,
+                            testLinkError = null
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    internalState.update {
+                        it.copy(
+                            isTestingLink = false,
+                            testLinkResult = null,
+                            testLinkError = err.message ?: appContext.getString(R.string.error_invalid_url)
+                        )
+                    }
+                }
+        }
+    }
+
+    fun dismissImportSummary() {
+        internalState.update { it.copy(importSummary = null) }
+    }
+
+    fun showMessage(message: String) {
+        internalState.update { it.copy(snackbarMessage = message) }
+    }
+
+    fun clearLogs() = shizukuManager.clearLogs()
+
+    fun updateSearch(query: String) {
+        internalState.update { it.copy(searchQuery = query) }
+    }
+
+    fun selectFilter(filter: AppFilter) {
+        internalState.update { it.copy(selectedFilter = filter) }
+    }
+
+    fun openApp(packageName: String) {
+        internalState.update { it.copy(selectedPackageName = packageName) }
+    }
+
+    fun inspectAndOpenPackage(packageName: String) {
+        viewModelScope.launch(safeHandler) {
+            internalState.update { it.copy(isActionRunning = true, showTestLinkSheet = false) }
+            val result = runCatching {
+                repository.inspectPackageDirectly(packageName, allowDumpsysFallback = true)
+            }.getOrElse { Result.failure(it) }
+
+            result
+                .onSuccess { info ->
+                    internalState.update { state ->
+                        val merged = state.apps.filterNot { it.packageName == info.packageName } + info
+                        val conflicts = AppLinksParser.computeConflicts(merged)
+                        val sorted = AppLinksParser.sortAppsByPriority(
+                            apps = merged,
+                            conflictsByPackage = conflicts,
+                            prioritizeUserApps = true
+                        )
+                        state.copy(
+                            apps = sorted,
+                            conflictsByPackage = conflicts,
+                            selectedPackageName = info.packageName,
+                            isActionRunning = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    internalState.update {
+                        it.copy(
+                            isActionRunning = false,
+                            snackbarMessage = appContext.getString(
+                                R.string.error_inspect_package_failed,
+                                err.message ?: err.javaClass.simpleName
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun closeAppDetail() {
+        internalState.update { it.copy(selectedPackageName = null) }
+    }
+
+    fun clearSnackbar() {
+        internalState.update { it.copy(snackbarMessage = null) }
+    }
+
+    fun refreshApps(isPullToRefresh: Boolean = false) {
+        viewModelScope.launch(safeHandler) {
+            internalState.update {
+                if (isPullToRefresh && it.apps.isNotEmpty()) {
+                    it.copy(isRefreshing = true)
+                } else {
+                    it.copy(isLoading = true)
+                }
+            }
+            val result = runCatching { repository.loadAllAppLinks() }.getOrElse { Result.failure(it) }
+
+            result
+                .onSuccess { bundle ->
+                    val conflicts = AppLinksParser.computeConflicts(bundle.apps)
+                    internalState.update {
+                        it.copy(
+                            apps = bundle.apps,
+                            installedUserApps = bundle.installedUserApps,
+                            conflictsByPackage = conflicts,
+                            isLoading = false,
+                            isRefreshing = false,
+                            isActionRunning = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    internalState.update {
+                        it.copy(
+                            isLoading = false,
+                            isRefreshing = false,
+                            isActionRunning = false,
+                            snackbarMessage = appContext.getString(
+                                R.string.error_load_links_failed,
+                                err.message ?: err.javaClass.simpleName
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun exportBackupToUri(uri: Uri) {
+        val currentApps = internalState.value.apps
+        viewModelScope.launch(safeHandler) {
+            internalState.update { it.copy(isActionRunning = true) }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = BackupCodec.encode(
+                        apps = currentApps,
+                        appVersion = BuildConfig.VERSION_NAME
+                    )
+                    val out = appContext.contentResolver.openOutputStream(uri, "wt")
+                        ?: throw IllegalStateException(
+                            appContext.getString(R.string.error_open_file_failed)
+                        )
+                    out.use { stream ->
+                        stream.write(json.toByteArray(Charsets.UTF_8))
+                        stream.flush()
+                    }
+                }
+            }
+            result
+                .onSuccess {
+                    internalState.update {
+                        it.copy(
+                            isActionRunning = false,
+                            snackbarMessage = appContext.getString(R.string.msg_export_success)
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    internalState.update {
+                        it.copy(
+                            isActionRunning = false,
+                            snackbarMessage = appContext.getString(
+                                R.string.error_export_failed,
+                                err.message ?: err.javaClass.simpleName
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun importBackupFromUri(uri: Uri) {
+        viewModelScope.launch(safeHandler) {
+            internalState.update { it.copy(isActionRunning = true) }
+            val readResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val input = appContext.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException(
+                            appContext.getString(R.string.error_open_file_failed)
+                        )
+                    input.use { stream ->
+                        val buffer = ByteArray(8192)
+                        val baos = ByteArrayOutputStream()
+                        var total = 0
+                        while (true) {
+                            val read = stream.read(buffer)
+                            if (read <= 0) break
+                            total += read
+                            if (total > BackupCodec.MAX_BACKUP_BYTES) {
+                                throw IllegalArgumentException(
+                                    appContext.getString(R.string.error_backup_too_large)
+                                )
+                            }
+                            baos.write(buffer, 0, read)
+                        }
+                        baos.toString(Charsets.UTF_8.name())
+                    }
+                }
+            }
+
+            val rawJson = readResult.getOrElse { err ->
+                internalState.update {
+                    it.copy(
+                        isActionRunning = false,
+                        snackbarMessage = appContext.getString(
+                            R.string.error_import_failed,
+                            err.message ?: err.javaClass.simpleName
+                        )
+                    )
+                }
+                return@launch
+            }
+
+            val importRes = repository.importBackup(rawJson)
+            importRes
+                .onSuccess { summary ->
+                    internalState.update {
+                        it.copy(
+                            isActionRunning = false,
+                            importSummary = summary
+                        )
+                    }
+                    refreshApps(isPullToRefresh = true)
+                }
+                .onFailure { err ->
+                    internalState.update {
+                        it.copy(
+                            isActionRunning = false,
+                            snackbarMessage = appContext.getString(
+                                R.string.error_import_failed,
+                                err.message ?: err.javaClass.simpleName
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun toggleLinkHandling(app: AppLinkInfo, allowed: Boolean) {
+        val fallback = if (allowed) {
+            appContext.getString(R.string.msg_link_handling_enabled, app.appLabel)
+        } else {
+            appContext.getString(R.string.msg_link_handling_disabled, app.appLabel)
+        }
+        runAction(packagesToReload = listOf(app.packageName), fallbackSuccess = fallback) {
+            repository.setLinkHandlingAllowed(app.packageName, allowed)
+        }
+    }
+
+    fun toggleSingleDomain(app: AppLinkInfo, domain: String, enabled: Boolean) {
+        val fallback = if (enabled) {
+            appContext.getString(R.string.msg_domain_enabled, domain)
+        } else {
+            appContext.getString(R.string.msg_domain_disabled, domain)
+        }
+        runAction(packagesToReload = listOf(app.packageName), fallbackSuccess = fallback) {
+            if (enabled && !app.linkHandlingAllowed) {
+                repository.setLinkHandlingAllowed(app.packageName, true)
+            }
+            repository.setDomainsUserSelection(app.packageName, listOf(domain), enabled)
+        }
+    }
+
+    fun enableAllDomains(app: AppLinkInfo) {
+        runAction(
+            packagesToReload = listOf(app.packageName),
+            fallbackSuccess = appContext.getString(R.string.msg_all_domains_enabled, app.appLabel)
+        ) {
+            val allowRes = repository.setLinkHandlingAllowed(app.packageName, true)
+            if (allowRes.isFailure) {
+                allowRes
+            } else {
+                repository.setDomainsUserSelection(
+                    app.packageName,
+                    app.domains.map { it.domain },
+                    true
+                )
+            }
+        }
+    }
+
+    fun forceApprove(app: AppLinkInfo) {
+        runAction(
+            packagesToReload = listOf(app.packageName),
+            fallbackSuccess = appContext.getString(R.string.msg_force_approved_app, app.appLabel)
+        ) {
+            repository.forceApproveApp(app.packageName, app.domains.map { it.domain })
+        }
+    }
+
+    fun resolveConflictsAndApprove(app: AppLinkInfo) {
+        val conflicts = internalState.value.conflictsByPackage[app.packageName].orEmpty()
+        val competingPkgs = conflicts.map { it.competingPackage }.distinct()
+        runAction(
+            packagesToReload = listOf(app.packageName) + competingPkgs,
+            fallbackSuccess = appContext.getString(R.string.msg_conflicts_resolved, app.appLabel)
+        ) {
+            repository.resolveConflictsAndApprove(
+                targetPackage = app.packageName,
+                targetDomains = app.domains.map { it.domain },
+                conflictingPackages = competingPkgs
+            )
+        }
+    }
+
+    fun resetLinks(app: AppLinkInfo) {
+        runAction(
+            packagesToReload = listOf(app.packageName),
+            fallbackSuccess = appContext.getString(R.string.msg_reset_app, app.appLabel)
+        ) {
+            repository.resetAppLinks(app.packageName)
+        }
+    }
+
+    fun reVerifyLinks(app: AppLinkInfo) {
+        runAction(
+            packagesToReload = listOf(app.packageName),
+            fallbackSuccess = appContext.getString(R.string.msg_reverify_sent)
+        ) {
+            repository.reVerifyAppLinks(app.packageName)
+        }
+    }
+
+    private fun runAction(
+        packagesToReload: List<String>,
+        fallbackSuccess: String,
+        block: suspend () -> Result<String>
+    ) {
+        viewModelScope.launch(safeHandler) {
+            internalState.update { it.copy(isActionRunning = true) }
+            val result = runCatching { block() }.getOrElse { Result.failure(it) }
+
+            result
+                .onSuccess { detail ->
+                    val refreshedMap = linkedMapOf<String, AppLinkInfo>()
+                    for (pkg in packagesToReload.distinct()) {
+                        val updatedInfo = runCatching {
+                            repository.inspectPackageDirectly(pkg, allowDumpsysFallback = true).getOrNull()
+                        }.getOrNull()
+                        if (updatedInfo != null) {
+                            refreshedMap[pkg] = updatedInfo
+                        }
+                    }
+
+                    val msg = detail.trim().ifEmpty { fallbackSuccess }
+                    internalState.update { state ->
+                        val updatedApps = if (refreshedMap.isEmpty()) {
+                            state.apps
+                        } else {
+                            val kept = state.apps.filterNot { it.packageName in refreshedMap }
+                            val merged = kept + refreshedMap.values
+                            val conflicts = AppLinksParser.computeConflicts(merged)
+                            AppLinksParser.sortAppsByPriority(
+                                apps = merged,
+                                conflictsByPackage = conflicts,
+                                prioritizeUserApps = true
+                            )
+                        }
+                        state.copy(
+                            apps = updatedApps,
+                            conflictsByPackage = AppLinksParser.computeConflicts(updatedApps),
+                            isActionRunning = false,
+                            snackbarMessage = msg
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    internalState.update {
+                        it.copy(
+                            isActionRunning = false,
+                            snackbarMessage = appContext.getString(
+                                R.string.error_action_failed,
+                                err.message ?: err.javaClass.simpleName
+                            )
+                        )
+                    }
+                }
+        }
+    }
+}

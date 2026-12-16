@@ -1,0 +1,55 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration (SDK path, local overrides)
+local.properties
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+captures/
+.navigation/
+.externalNativeBuild/
+.cxx/
+
+# Keystores & signing secrets (NEVER commit)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+.env
+.env.*
+
+# Build artifacts & archives
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.bin
+*.zip
+*.tar.gz
+*.log
+*.hprof
+output.json
+
+# NDK / Rust (if used locally)
+obj/
+target/
+**/jniLibs/**/*.so
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo

@@ -1,0 +1,99 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * This file is part of LinkFix.
+ * LinkFix is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ */
+
+package com.linkfix.app.model
+
+import androidx.annotation.StringRes
+import com.linkfix.app.R
+
+data class DomainEntry(
+    val domain: String,
+    val verificationState: String,
+    val isUserEnabled: Boolean = false,
+    val isUserDisabled: Boolean = false
+) {
+    /**
+     * Only truly system-verified domains are immutable via user-selection switches.
+     * Force-approved ("approved") domains remain toggleable/resettable by the user.
+     */
+    val isImmutableVerified: Boolean
+        get() = verificationState == "verified" ||
+            verificationState == "system_configured" ||
+            verificationState == "legacy_always"
+
+    val isForceApproved: Boolean
+        get() = verificationState == "approved"
+
+    val isNumericFailure: Boolean
+        get() = verificationState.toIntOrNull()?.let { it >= 1024 } == true ||
+            verificationState == "legacy_failure" ||
+            verificationState == "none"
+
+    val isEffectivelyActive: Boolean
+        get() = isImmutableVerified || isForceApproved || isUserEnabled
+}
+
+data class AppLinkInfo(
+    val packageName: String,
+    val appLabel: String,
+    val isSystemApp: Boolean,
+    val linkHandlingAllowed: Boolean,
+    val domains: List<DomainEntry>,
+    val signatures: String = ""
+) {
+    val activeDomainCount: Int
+        get() = if (!linkHandlingAllowed) 0 else domains.count { it.isEffectivelyActive }
+
+    val unverifiedCount: Int
+        get() = domains.count { it.isNumericFailure && !it.isUserEnabled }
+
+    val hasAnyUnverified: Boolean
+        get() = domains.any { it.isNumericFailure }
+}
+
+data class InstalledUserApp(
+    val packageName: String,
+    val appLabel: String
+)
+
+data class DomainConflict(
+    val domain: String,
+    val competingPackage: String,
+    val competingLabel: String
+)
+
+enum class AppFilter(@StringRes val labelRes: Int) {
+    USER_APPS(R.string.filter_my_apps),
+    ALL(R.string.filter_all),
+    UNVERIFIED(R.string.filter_unverified),
+    CONFLICTS(R.string.filter_conflicts)
+}
+
+data class ResolvedLinkHandler(
+    val packageName: String,
+    val activityName: String,
+    val appLabel: String,
+    val isDefault: Boolean,
+    val isSystemChooser: Boolean = false
+)
+
+data class LinkTestResult(
+    val normalizedUrl: String,
+    val resolvedComponentByPm: String?,
+    val defaultHandler: ResolvedLinkHandler?,
+    val handlers: List<ResolvedLinkHandler>
+)
+
+data class BackupImportSummary(
+    val restoredCount: Int,
+    val skippedNotInstalled: Int,
+    val skippedInvalid: Int,
+    val failedCount: Int
+)

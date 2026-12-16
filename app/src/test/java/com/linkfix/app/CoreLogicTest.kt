@@ -1,0 +1,319 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * This file is part of LinkFix.
+ * LinkFix is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ */
+
+package com.linkfix.app
+
+import com.linkfix.app.data.AppLinksParser
+import com.linkfix.app.data.BackupCodec
+import com.linkfix.app.model.AppLinkInfo
+import com.linkfix.app.model.DomainEntry
+import com.linkfix.app.security.InputValidator
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CoreLogicTest {
+
+    @Test
+    fun packageValidation_rejectsFlagsAndInjection() {
+        assertTrue(InputValidator.isValidPackageName("com.google.android.youtube"))
+        assertTrue(InputValidator.isValidPackageName("app.revanced.android.youtube"))
+        assertTrue(InputValidator.isValidPackageName("com.example.app_v2"))
+
+        assertFalse(InputValidator.isValidPackageName("--all"))
+        assertFalse(InputValidator.isValidPackageName("-f"))
+        assertFalse(InputValidator.isValidPackageName("singleword"))
+        assertFalse(InputValidator.isValidPackageName("com..example"))
+        assertFalse(InputValidator.isValidPackageName(".com.example"))
+        assertFalse(InputValidator.isValidPackageName("com.example;id"))
+        assertFalse(InputValidator.isValidPackageName("com.example\nid"))
+        assertFalse(InputValidator.isValidPackageName("com.example/act"))
+    }
+
+    @Test
+    fun domainValidation_rejectsFlagsWildcardsAndSpecialTokens() {
+        assertTrue(InputValidator.isValidDomain("youtu.be"))
+        assertTrue(InputValidator.isValidDomain("www.youtube.com"))
+        assertTrue(InputValidator.isValidDomain("sub-1.example.co.uk"))
+        assertTrue(InputValidator.isValidDomain("*.reddit.com", allowWildcard = true))
+
+        assertFalse(InputValidator.isValidDomain("*.reddit.com", allowWildcard = false))
+        assertFalse(InputValidator.isValidDomain("all"))
+        assertFalse(InputValidator.isValidDomain("--all"))
+        assertFalse(InputValidator.isValidDomain("-bad.com"))
+        assertFalse(InputValidator.isValidDomain("bad-.com"))
+        assertFalse(InputValidator.isValidDomain("foo..bar.com"))
+        assertFalse(InputValidator.isValidDomain("localhost"))
+        assertFalse(InputValidator.isValidDomain("a.com;rm"))
+    }
+
+    @Test
+    fun urlValidation_acceptsHttpHttpsAndRejectsDangerousSchemes() {
+        assertEquals(
+            "https://youtu.be/dQw4w9WgXcQ?t=42",
+            InputValidator.normalizeAndValidateHttpUrl("https://youtu.be/dQw4w9WgXcQ?t=42")
+        )
+        assertEquals(
+            "http://example.com/path",
+            InputValidator.normalizeAndValidateHttpUrl("http://example.com/path")
+        )
+        assertEquals(
+            "https://x.com/user/status/123",
+            InputValidator.normalizeAndValidateHttpUrl("x.com/user/status/123")
+        )
+
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("file:///etc/passwd"))
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("content://settings/secure"))
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("javascript:alert(1)"))
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("intent://foo#Intent;end"))
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("https://evil.com/a b"))
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("--flag"))
+    }
+
+    @Test
+    fun commandAllowlist_permitsOnlyExpectedArgvCommands() {
+        assertTrue(InputValidator.isAllowedCommand(arrayOf("pm", "get-app-links", "--user", "0")))
+        assertTrue(
+            InputValidator.isAllowedCommand(
+                arrayOf("pm", "get-app-links", "--user", "0", "com.example.app")
+            )
+        )
+        assertTrue(
+            InputValidator.isAllowedCommand(
+                arrayOf("pm", "set-app-links-allowed", "--user", "0", "--package", "com.example.app", "true")
+            )
+        )
+        assertTrue(
+            InputValidator.isAllowedCommand(
+                arrayOf("pm", "set-app-links", "--package", "com.example.app", "2", "all")
+            )
+        )
+        assertTrue(
+            InputValidator.isAllowedCommand(
+                arrayOf(
+                    "pm", "set-app-links-user-selection", "--user", "0",
+                    "--package", "com.example.app", "true", "youtu.be"
+                )
+            )
+        )
+        assertTrue(InputValidator.isAllowedCommand(arrayOf("pm", "reset-app-links", "com.example.app")))
+        assertTrue(InputValidator.isAllowedCommand(arrayOf("dumpsys", "package", "resolvers")))
+        assertTrue(InputValidator.isAllowedCommand(arrayOf("dumpsys", "package", "com.example.app")))
+
+        // Reject shell wrappers, arbitrary pm commands, and flag injection
+        assertFalse(InputValidator.isAllowedCommand(arrayOf("sh", "-c", "pm get-app-links --user 0")))
+        assertFalse(InputValidator.isAllowedCommand(arrayOf("pm", "uninstall", "com.example.app")))
+        assertFalse(InputValidator.isAllowedCommand(arrayOf("pm", "reset-app-links", "--all")))
+        assertFalse(InputValidator.isAllowedCommand(arrayOf("pm", "set-app-links", "--package", "com.example.app", "9", "all")))
+        assertFalse(
+            InputValidator.isAllowedCommand(
+                arrayOf(
+                    "pm", "set-app-links-user-selection", "--user", "0",
+                    "--package", "com.example.app", "true", "all"
+                )
+            )
+        )
+        assertFalse(InputValidator.isAllowedCommand(arrayOf("dumpsys", "activity")))
+        assertFalse(InputValidator.isAllowedCommand(arrayOf("dumpsys", "package", "--all")))
+    }
+
+    @Test
+    fun parser_handlesMultiPackageAndHeaderlessSinglePackage() {
+        val bulk = """
+            com.google.android.youtube:
+              ID: 1234
+              Signatures: [AA:BB]
+              Domain verification state:
+                youtu.be: verified
+                www.youtube.com: verified
+              User 0:
+                Verification link handling allowed: true
+                Selection state:
+                  Disabled:
+                    m.youtube.com
+            app.revanced.android.youtube:
+              ID: 5678
+              Domain verification state:
+                youtu.be: 1024
+                *.youtube.com: 1024
+              User 0:
+                Verification link handling allowed: true
+                Selection state:
+                  Enabled:
+                    youtu.be
+        """.trimIndent()
+
+        val parsed = AppLinksParser.parse(bulk)
+        assertEquals(2, parsed.size)
+        assertEquals("com.google.android.youtube", parsed[0].packageName)
+        assertEquals(3, parsed[0].domains.size)
+        assertTrue(parsed[1].domains.first { it.domain == "youtu.be" }.isUserEnabled)
+
+        // Headerless single-package output (MagicOS / Android 17)
+        val headerless = """
+            User 0:
+              Verification link handling allowed: false
+              Selection state:
+                Enabled:
+                  example.org
+        """.trimIndent()
+        val single = AppLinksParser.parse(headerless, includeEmptyDomains = true, defaultPackageName = "com.custom.app")
+        assertEquals(1, single.size)
+        assertFalse(single[0].linkHandlingAllowed)
+        assertEquals(listOf("example.org"), single[0].domains.map { it.domain })
+    }
+
+    @Test
+    fun parser_extractsOnlyWebHostsFromDumpsysAndResolvers() {
+        val dumpsys = """
+            Activity Resolver Table:
+              Schemes:
+                myapp:
+                  1111 com.custom.app/.Deep filter 2222
+                    Scheme: "myapp"
+                    Authority: "internal.only": -1
+                https:
+                  3333 com.custom.app/.Web filter 4444
+                    Scheme: "https"
+                    Authority: "open.custom.app": -1
+                    Authority: "*.cdn.custom.app": -1
+                https:
+                  5555 com.browser.app/.Main filter 6666
+                    Scheme: "https"
+            Receiver Resolver Table:
+              Schemes:
+                https:
+                  7777 com.custom.app/.Recv filter 8888
+                    Scheme: "https"
+                    Authority: "receiver.ignored.com": -1
+        """.trimIndent()
+
+        val hosts = AppLinksParser.extractWebHostsFromDumpsys(dumpsys)
+        assertEquals(listOf("*.cdn.custom.app", "open.custom.app"), hosts)
+
+        val discovered = AppLinksParser.extractWebLinkPackagesFromResolvers(
+            dumpsys,
+            setOf("com.custom.app", "com.browser.app")
+        )
+        assertEquals(setOf("com.custom.app"), discovered.keys)
+    }
+
+    @Test
+    fun conflictsAndSmartSorting_prioritizeConflictsThenUnverifiedThenUserThenAlpha() {
+        val official = AppLinkInfo(
+            packageName = "com.google.android.youtube",
+            appLabel = "YouTube",
+            isSystemApp = true,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("youtu.be", "verified"))
+        )
+        val patched = AppLinkInfo(
+            packageName = "app.revanced.android.youtube",
+            appLabel = "YouTube ReVanced",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("youtu.be", "1024"))
+        )
+        val unverifiedUser = AppLinkInfo(
+            packageName = "com.zeta.unverified",
+            appLabel = "Zeta",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("zeta.example", "1024"))
+        )
+        val okUserA = AppLinkInfo(
+            packageName = "com.alpha.ok",
+            appLabel = "Alpha",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("alpha.example", "verified"))
+        )
+        val okSysA = AppLinkInfo(
+            packageName = "com.android.aaa",
+            appLabel = "AAA System",
+            isSystemApp = true,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("sys.example", "verified"))
+        )
+
+        val all = listOf(okSysA, okUserA, unverifiedUser, official, patched)
+        val conflicts = AppLinksParser.computeConflicts(all)
+        assertTrue(conflicts.containsKey("app.revanced.android.youtube"))
+        assertFalse(conflicts.containsKey("com.google.android.youtube"))
+
+        val sorted = AppLinksParser.sortAppsByPriority(all, conflicts, prioritizeUserApps = true)
+        assertEquals(
+            listOf(
+                "app.revanced.android.youtube", // conflict
+                "com.zeta.unverified",          // unverified (1024)
+                "com.alpha.ok",                 // user app alphabetically
+                "com.android.aaa",              // system app alphabetically
+                "com.google.android.youtube"
+            ),
+            sorted.map { it.packageName }
+        )
+    }
+
+    @Test
+    fun backupCodec_roundTripsAndFiltersInvalidEntries() {
+        val apps = listOf(
+            AppLinkInfo(
+                packageName = "app.revanced.android.youtube",
+                appLabel = "YouTube ReVanced",
+                isSystemApp = false,
+                linkHandlingAllowed = true,
+                domains = listOf(
+                    DomainEntry("youtu.be", "approved", isUserEnabled = true),
+                    DomainEntry("*.youtube.com", "1024", isUserEnabled = true),
+                    DomainEntry("m.youtube.com", "1024", isUserDisabled = true)
+                )
+            ),
+            AppLinkInfo(
+                packageName = "com.android.untouched",
+                appLabel = "Untouched System",
+                isSystemApp = true,
+                linkHandlingAllowed = true,
+                domains = listOf(DomainEntry("untouched.example", "verified"))
+            )
+        )
+
+        val json = BackupCodec.encode(apps, appVersion = "1.1.0", exportedAtIso = "2026-12-16T00:00:00Z")
+        val decoded = BackupCodec.decode(json).getOrThrow()
+        assertEquals(1, decoded.entries.size)
+        val entry = decoded.entries.single()
+        assertEquals("app.revanced.android.youtube", entry.packageName)
+        assertTrue(entry.forceApproved)
+        assertEquals(listOf("youtu.be"), entry.enabledDomains) // wildcard filtered out
+        assertEquals(listOf("m.youtube.com"), entry.disabledDomains)
+
+        val badJson = """
+            {
+              "format": "linkfix-backup",
+              "schemaVersion": 1,
+              "packages": [
+                {"packageName": "--all", "linkHandlingAllowed": true, "enabledDomains": ["youtu.be"]},
+                {"packageName": "com.valid.app", "linkHandlingAllowed": false, "enabledDomains": ["all", "--bad", "ok.example"]}
+              ]
+            }
+        """.trimIndent()
+        val parsedBad = BackupCodec.decode(badJson).getOrThrow()
+        assertEquals(1, parsedBad.invalidEntryCount)
+        assertEquals(1, parsedBad.entries.size)
+        assertEquals(listOf("ok.example"), parsedBad.entries[0].enabledDomains)
+
+        assertTrue(BackupCodec.decode("""{"format":"wrong","schemaVersion":1,"packages":[]}""").isFailure)
+        assertTrue(BackupCodec.decode("""{"format":"linkfix-backup","schemaVersion":99,"packages":[]}""").isFailure)
+        assertNotNull(AppLinksParser.parseResolveActivityOutput("priority=0\ncom.google.android.youtube/.WatchActivity\n"))
+        assertNull(AppLinksParser.parseResolveActivityOutput("No activity found\n"))
+    }
+}
