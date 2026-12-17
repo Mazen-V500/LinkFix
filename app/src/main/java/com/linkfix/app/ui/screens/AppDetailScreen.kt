@@ -50,11 +50,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -88,6 +85,9 @@ import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.DomainEntry
 import com.linkfix.app.ui.components.AppIcon
 import com.linkfix.app.ui.components.DomainStatusPill
+import com.linkfix.app.ui.components.ExpressiveDropdownMenu
+import com.linkfix.app.ui.components.ExpressiveMenuGroup
+import com.linkfix.app.ui.components.ExpressiveMenuItem
 import com.linkfix.app.ui.components.LtrContent
 import com.linkfix.app.ui.components.StatusPill
 import com.linkfix.app.ui.components.openExternalHttpUrl
@@ -192,45 +192,51 @@ fun AppDetailScreen(
                             )
                         }
                         // Single home for secondary/maintenance actions
-                        DropdownMenu(
+                        ExpressiveDropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_system_app_settings)) },
-                                leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    openAppSystemSettings(context, app.packageName)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_system_open_by_default)) },
-                                leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    openAppDefaultLinksSettings(context, app.packageName)
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_reverify)) },
-                                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                                enabled = !isBusy,
-                                onClick = {
-                                    menuExpanded = false
-                                    onReVerify()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_reset)) },
-                                leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null) },
-                                enabled = !isBusy,
-                                onClick = {
-                                    menuExpanded = false
-                                    showResetConfirm = true
-                                }
-                            )
+                            ExpressiveMenuGroup {
+                                ExpressiveMenuItem(
+                                    text = stringResource(R.string.action_system_app_settings),
+                                    icon = Icons.Rounded.Settings,
+                                    onClick = {
+                                        menuExpanded = false
+                                        openAppSystemSettings(context, app.packageName)
+                                    }
+                                )
+                                ExpressiveMenuItem(
+                                    text = stringResource(R.string.action_system_open_by_default),
+                                    icon = Icons.Rounded.Link,
+                                    onClick = {
+                                        menuExpanded = false
+                                        openAppDefaultLinksSettings(context, app.packageName)
+                                    }
+                                )
+                            }
+                            ExpressiveMenuGroup {
+                                ExpressiveMenuItem(
+                                    text = stringResource(R.string.action_reverify),
+                                    icon = Icons.Rounded.Refresh,
+                                    enabled = !isBusy,
+                                    onClick = {
+                                        menuExpanded = false
+                                        onReVerify()
+                                    }
+                                )
+                            }
+                            ExpressiveMenuGroup {
+                                ExpressiveMenuItem(
+                                    text = stringResource(R.string.action_reset),
+                                    icon = Icons.Rounded.RestartAlt,
+                                    enabled = !isBusy,
+                                    isDestructive = true,
+                                    onClick = {
+                                        menuExpanded = false
+                                        showResetConfirm = true
+                                    }
+                                )
+                            }
                         }
                     }
                 }

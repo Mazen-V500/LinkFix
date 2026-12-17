@@ -119,7 +119,7 @@ fun AppListScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        LinkFixBrandMark(size = 32.dp)
+                        LinkFixBrandMark(size = 28.dp)
                         Column {
                             Text(
                                 text = stringResource(R.string.app_name),

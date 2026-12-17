@@ -272,7 +272,7 @@ fun SettingsScreen(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        LinkFixBrandMark(size = 48.dp)
+                        LinkFixBrandMark(size = 42.dp)
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

@@ -84,7 +84,7 @@ fun ShizukuSetupScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            LinkFixBrandMark(size = 76.dp)
+            LinkFixBrandMark(size = 64.dp)
             Spacer(Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.app_name),

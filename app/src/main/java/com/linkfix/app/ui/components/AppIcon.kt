@@ -19,7 +19,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -41,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -129,35 +127,21 @@ fun AppIcon(
 }
 
 /**
- * In-app LinkFix brand mark rendered directly from the adaptive launcher
- * background and foreground vectors, cropped tightly to the 66/108dp safe zone.
+ * Standalone in-app LinkFix logo glyph (without the launcher background tile),
+ * tinted to adapt cleanly to Light, Dark, and Dynamic Color themes.
  */
 @Composable
 fun LinkFixBrandMark(
-    size: Dp = 40.dp,
-    modifier: Modifier = Modifier
+    size: Dp = 36.dp,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.primary
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(percent = 30)),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_background),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .scale(1.52f)
-        )
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .scale(1.52f)
-        )
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_linkfix_mark),
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier.size(size)
+    )
 }
 
 @Composable
