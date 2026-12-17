@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,13 +49,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -66,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -80,6 +80,7 @@ import com.linkfix.app.model.BackupImportSummary
 import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.LinkTestResult
 import com.linkfix.app.security.InputValidator
+import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
 import com.linkfix.app.ui.theme.LinkFixCardShape
 
 const val LINKFIX_REPO_URL = "https://github.com/Mazen-V500/LinkFix"
@@ -141,19 +142,21 @@ fun DomainAppsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetMaxWidth = AdaptiveLayoutInfo.MAX_SHEET_WIDTH,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (isBusy) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                ExpressiveWavyLinearIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Row(
@@ -354,6 +357,7 @@ fun TestLinkBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetMaxWidth = AdaptiveLayoutInfo.MAX_SHEET_WIDTH,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
@@ -430,9 +434,8 @@ fun TestLinkBottomSheet(
                     .height(48.dp)
             ) {
                 if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
+                    ExpressiveLoadingIndicator(
+                        size = 20.dp,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
@@ -462,7 +465,7 @@ fun TestLinkBottomSheet(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         )
                         defaultHandler.isSystemChooser -> CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
                         )
                         else -> CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -507,19 +510,19 @@ fun TestLinkBottomSheet(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.size(32.dp)
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = defaultHandler.appLabel,
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
                                         )
                                         Text(
                                             text = stringResource(R.string.test_link_system_chooser_desc),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
                                         )
                                     }
                                 }
@@ -663,9 +666,15 @@ fun ImportSummaryDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .widthIn(max = AdaptiveLayoutInfo.MAX_SHEET_WIDTH)
+            .imePadding(),
         title = { Text(stringResource(R.string.import_summary_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 SummaryStatRow(
                     label = stringResource(R.string.import_summary_restored),
                     value = summary.restoredCount.toString()
@@ -732,6 +741,7 @@ fun ShellLogsDialog(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val maxBoxHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).dp.coerceIn(140.dp, 360.dp)
     val allLogs = if (logs.isEmpty()) {
         stringResource(R.string.logs_empty)
     } else {
@@ -740,6 +750,9 @@ fun ShellLogsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .widthIn(max = AdaptiveLayoutInfo.MAX_SHEET_WIDTH)
+            .imePadding(),
         title = { Text(stringResource(R.string.logs_title)) },
         text = {
             Surface(
@@ -747,7 +760,7 @@ fun ShellLogsDialog(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp)
+                    .heightIn(max = maxBoxHeight)
             ) {
                 Column(
                     modifier = Modifier
@@ -792,8 +805,12 @@ fun CrashReportDialog(
     onCopyAndDismiss: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val maxBoxHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).dp.coerceIn(140.dp, 320.dp)
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .widthIn(max = AdaptiveLayoutInfo.MAX_SHEET_WIDTH)
+            .imePadding(),
         title = { Text(stringResource(R.string.crash_report_title)) },
         text = {
             Surface(
@@ -801,7 +818,7 @@ fun CrashReportDialog(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 320.dp)
+                    .heightIn(max = maxBoxHeight)
             ) {
                 Column(
                     modifier = Modifier

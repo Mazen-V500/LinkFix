@@ -11,28 +11,34 @@
 package com.linkfix.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import kotlin.math.max
+import kotlin.math.min
 
-private val FallbackLightColors = lightColorScheme(
+internal val FallbackLightColors = lightColorScheme(
     primary = Color(0xFF0B57D0),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD3E3FD),
-    onPrimaryContainer = Color(0xFF041E49),
-    secondary = Color(0xFF00639B),
+    primaryContainer = Color(0xFFDCE6FA),
+    onPrimaryContainer = Color(0xFF0B2559),
+    secondary = Color(0xFF465D78),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFCDE5FF),
-    onSecondaryContainer = Color(0xFF001D32),
-    tertiary = Color(0xFF006C4C),
+    secondaryContainer = Color(0xFFDCE4EF),
+    onSecondaryContainer = Color(0xFF1B2D42),
+    tertiary = Color(0xFF7A5418),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFF89F8C7),
-    onTertiaryContainer = Color(0xFF002114),
+    tertiaryContainer = Color(0xFFF6E6CA),
+    onTertiaryContainer = Color(0xFF332005),
     error = Color(0xFFBA1A1A),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
@@ -55,19 +61,19 @@ private val FallbackLightColors = lightColorScheme(
     inversePrimary = Color(0xFFA8C7FA)
 )
 
-private val FallbackDarkColors = darkColorScheme(
+internal val FallbackDarkColors = darkColorScheme(
     primary = Color(0xFFA8C7FA),
     onPrimary = Color(0xFF062E6F),
-    primaryContainer = Color(0xFF0842A0),
-    onPrimaryContainer = Color(0xFFD3E3FD),
-    secondary = Color(0xFF96CCFF),
-    onSecondary = Color(0xFF003353),
-    secondaryContainer = Color(0xFF004A76),
-    onSecondaryContainer = Color(0xFFCDE5FF),
-    tertiary = Color(0xFF6CDBAC),
-    onTertiary = Color(0xFF003825),
-    tertiaryContainer = Color(0xFF005138),
-    onTertiaryContainer = Color(0xFF89F8C7),
+    primaryContainer = Color(0xFF1B3A6B),
+    onPrimaryContainer = Color(0xFFDCE8FF),
+    secondary = Color(0xFFB2C5DC),
+    onSecondary = Color(0xFF1E3147),
+    secondaryContainer = Color(0xFF2C3A4B),
+    onSecondaryContainer = Color(0xFFDAE4F2),
+    tertiary = Color(0xFFDFB87A),
+    onTertiary = Color(0xFF362304),
+    tertiaryContainer = Color(0xFF3D311E),
+    onTertiaryContainer = Color(0xFFF3DFBE),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
@@ -89,6 +95,66 @@ private val FallbackDarkColors = darkColorScheme(
     inverseOnSurface = Color(0xFF2E3035),
     inversePrimary = Color(0xFF0B57D0)
 )
+
+/**
+ * Restrained, high-contrast semantic caution palette for domain conflicts and
+ * non-fatal warnings. Derived from the active [ColorScheme]'s surface tone so it
+ * stays legible and low-glare in both Light and Dark modes regardless of whether
+ * Dynamic Color is enabled or what wallpaper hue the system picks.
+ */
+@Immutable
+data class LinkFixConflictColors(
+    val bannerContainer: Color,
+    val bannerBorder: Color,
+    val pillContainer: Color,
+    val pillBorder: Color,
+    val onPill: Color,
+    val accent: Color
+)
+
+private val DarkAmberSeed = Color(0xFFE3B974)
+private val DarkAmberAccent = Color(0xFFE5BE7C)
+private val DarkAmberOnPill = Color(0xFFF4D9A6)
+
+private val LightAmberSeed = Color(0xFF9C6B1E)
+private val LightAmberAccent = Color(0xFF7D4F0C)
+private val LightAmberOnPill = Color(0xFF653E06)
+
+fun conflictColorsFor(colorScheme: ColorScheme): LinkFixConflictColors {
+    val isDark = colorScheme.surface.luminance() < 0.5f
+    return if (isDark) {
+        LinkFixConflictColors(
+            bannerContainer = colorScheme.surfaceContainerHigh,
+            bannerBorder = DarkAmberSeed.copy(alpha = 0.34f),
+            pillContainer = DarkAmberSeed.copy(alpha = 0.16f)
+                .compositeOver(colorScheme.surfaceContainerHigh),
+            pillBorder = DarkAmberSeed.copy(alpha = 0.32f),
+            onPill = DarkAmberOnPill,
+            accent = DarkAmberAccent
+        )
+    } else {
+        LinkFixConflictColors(
+            bannerContainer = colorScheme.surfaceContainerLow,
+            bannerBorder = LightAmberSeed.copy(alpha = 0.30f),
+            pillContainer = LightAmberSeed.copy(alpha = 0.14f)
+                .compositeOver(colorScheme.surfaceContainerLow),
+            pillBorder = LightAmberSeed.copy(alpha = 0.28f),
+            onPill = LightAmberOnPill,
+            accent = LightAmberAccent
+        )
+    }
+}
+
+@Composable
+fun rememberConflictColors(): LinkFixConflictColors =
+    conflictColorsFor(MaterialTheme.colorScheme)
+
+internal fun wcagContrastRatio(foreground: Color, background: Color): Double {
+    val effectiveFg = if (foreground.alpha < 1f) foreground.compositeOver(background) else foreground
+    val l1 = effectiveFg.luminance().toDouble()
+    val l2 = background.luminance().toDouble()
+    return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+}
 
 @Composable
 fun LinkFixTheme(

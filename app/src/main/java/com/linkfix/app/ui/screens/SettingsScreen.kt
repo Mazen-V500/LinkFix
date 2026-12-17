@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -49,7 +50,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.RadioButton
@@ -60,8 +60,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,12 +83,14 @@ import com.linkfix.app.R
 import com.linkfix.app.data.AppLanguage
 import com.linkfix.app.data.ThemeMode
 import com.linkfix.app.data.UserPreferences
+import com.linkfix.app.ui.components.ExpressiveWavyLinearIndicator
 import com.linkfix.app.ui.components.LINKFIX_LICENSE_URL
 import com.linkfix.app.ui.components.LINKFIX_RELEASES_URL
 import com.linkfix.app.ui.components.LINKFIX_REPO_URL
 import com.linkfix.app.ui.components.LinkFixBrandMark
 import com.linkfix.app.ui.components.LtrContent
 import com.linkfix.app.ui.components.openExternalHttpUrl
+import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
 import com.linkfix.app.ui.theme.LinkFixCardShape
 import com.linkfix.app.ui.theme.WindowWidthClass
 
@@ -107,12 +112,24 @@ fun SettingsScreen(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onOpenLogs: () -> Unit,
-    widthClass: WindowWidthClass = WindowWidthClass.COMPACT
+    widthClass: WindowWidthClass = WindowWidthClass.COMPACT,
+    isCompactHeight: Boolean = false
 ) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val topAppBarState = rememberTopAppBarState()
+    val scrollBehavior = if (isCompactHeight) {
+        TopAppBarDefaults.pinnedScrollBehavior(topAppBarState)
+    } else {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topAppBarState)
+    }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(isCompactHeight) {
+        if (isCompactHeight) {
+            topAppBarState.heightOffset = 0f
+        }
+    }
 
     if (showThemeDialog) {
         ThemePickerDialog(
@@ -136,38 +153,55 @@ fun SettingsScreen(
         )
     }
 
+    val topBarInsets = WindowInsets.safeDrawing.only(
+        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+    )
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            MediumTopAppBar(
-                scrollBehavior = scrollBehavior,
-                windowInsets = WindowInsets.safeDrawing.only(
-                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal
-                ),
-                colors = TopAppBarDefaults.mediumTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back)
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold
+            val navIcon: @Composable () -> Unit = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back)
                     )
                 }
-            )
+            }
+            val titleContent: @Composable () -> Unit = {
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (isCompactHeight) {
+                TopAppBar(
+                    scrollBehavior = scrollBehavior,
+                    windowInsets = topBarInsets,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    navigationIcon = navIcon,
+                    title = titleContent
+                )
+            } else {
+                MediumTopAppBar(
+                    scrollBehavior = scrollBehavior,
+                    windowInsets = topBarInsets,
+                    colors = TopAppBarDefaults.mediumTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    navigationIcon = navIcon,
+                    title = titleContent
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -176,7 +210,7 @@ fun SettingsScreen(
                 .padding(innerPadding)
         ) {
             if (isBusy) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                ExpressiveWavyLinearIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Box(
@@ -495,9 +529,12 @@ private fun ThemePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .widthIn(max = AdaptiveLayoutInfo.MAX_SHEET_WIDTH)
+            .imePadding(),
         title = { Text(stringResource(R.string.settings_theme_title)) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 ThemeMode.entries.forEach { mode ->
                     Row(
                         modifier = Modifier
@@ -535,6 +572,9 @@ private fun LanguagePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .widthIn(max = AdaptiveLayoutInfo.MAX_SHEET_WIDTH)
+            .imePadding(),
         title = { Text(stringResource(R.string.settings_language_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {

@@ -93,6 +93,7 @@ import com.linkfix.app.ui.screens.AppDetailScreen
 import com.linkfix.app.ui.screens.AppListScreen
 import com.linkfix.app.ui.screens.SettingsScreen
 import com.linkfix.app.ui.screens.ShizukuSetupScreen
+import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
 import com.linkfix.app.ui.theme.LinkFixTheme
 import com.linkfix.app.ui.theme.WindowWidthClass
 import kotlinx.coroutines.CancellationException
@@ -206,11 +207,14 @@ private fun LinkFixApp(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        val widthClass = WindowWidthClass.fromWidthDp(maxWidth.value.toInt())
-        val listPaneWidth = (maxWidth * 0.40f).coerceIn(340.dp, 460.dp)
+        val layout = AdaptiveLayoutInfo.from(maxWidth.value.toInt(), maxHeight.value.toInt())
+        val listPaneWidth = (maxWidth * 0.40f).coerceIn(
+            AdaptiveLayoutInfo.MIN_LIST_PANE_WIDTH,
+            AdaptiveLayoutInfo.MAX_LIST_PANE_WIDTH
+        )
         val shizukuReady = state.shizukuStatus is ShizukuStatus.Ready
         val selectedPkg = state.selectedApp?.packageName
-        val isTwoPane = widthClass == WindowWidthClass.EXPANDED && shizukuReady && !state.showSettings
+        val isTwoPane = layout.canUseTwoPane && shizukuReady && !state.showSettings
         val route = when {
             state.showSettings -> AppRoute.Settings
             !shizukuReady -> AppRoute.Setup
@@ -372,7 +376,8 @@ private fun LinkFixApp(
                         onRequestPermission = viewModel::requestShizukuPermission,
                         onRecheck = viewModel::recheckShizuku,
                         onOpenTestLink = { viewModel.openTestLinkSheet() },
-                        onOpenSettings = viewModel::openSettings
+                        onOpenSettings = viewModel::openSettings,
+                        isCompactHeight = layout.isCompactHeight
                     )
 
                     AppRoute.Home -> AppListScreen(
@@ -386,8 +391,11 @@ private fun LinkFixApp(
                         onRefresh = { viewModel.refreshApps(isPullToRefresh = true) },
                         onOpenTestLink = { viewModel.openTestLinkSheet() },
                         onOpenSettings = viewModel::openSettings,
-                        useGrid = widthClass == WindowWidthClass.MEDIUM,
-                        horizontalPadding = widthClass.horizontalPadding
+                        isCompactHeight = layout.isCompactHeight,
+                        allowGrid = !layout.isCompactHeight &&
+                            layout.widthClass == WindowWidthClass.EXPANDED,
+                        maxContentWidth = layout.singlePaneListMaxWidth,
+                        horizontalPadding = layout.horizontalPadding
                     )
 
                     AppRoute.TwoPane -> {
@@ -415,7 +423,9 @@ private fun LinkFixApp(
                                         onRefresh = { viewModel.refreshApps(isPullToRefresh = true) },
                                         onOpenTestLink = { viewModel.openTestLinkSheet() },
                                         onOpenSettings = viewModel::openSettings,
-                                        useGrid = false,
+                                        isCompactHeight = false,
+                                        allowGrid = false,
+                                        maxContentWidth = AdaptiveLayoutInfo.MAX_LIST_PANE_WIDTH,
                                         horizontalPadding = 16.dp,
                                         selectedPackageName = selectedPkg,
                                         contentWindowInsets = startInsets,
@@ -461,6 +471,7 @@ private fun LinkFixApp(
                                                 onReset = { viewModel.resetLinks(selected) },
                                                 onLaunchFailed = { viewModel.showMessage(launchFailedMsg) },
                                                 widthClass = WindowWidthClass.MEDIUM,
+                                                isCompactHeight = false,
                                                 showBackButton = false,
                                                 contentWindowInsets = endInsets,
                                                 showSnackbarHost = false
@@ -505,7 +516,8 @@ private fun LinkFixApp(
                                 onReVerify = { viewModel.reVerifyLinks(selected) },
                                 onReset = { viewModel.resetLinks(selected) },
                                 onLaunchFailed = { viewModel.showMessage(launchFailedMsg) },
-                                widthClass = widthClass
+                                widthClass = layout.widthClass,
+                                isCompactHeight = layout.isCompactHeight
                             )
                         }
                     }
@@ -538,7 +550,8 @@ private fun LinkFixApp(
                             importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                         },
                         onOpenLogs = { viewModel.setShowLogsDialog(true) },
-                        widthClass = widthClass
+                        widthClass = layout.widthClass,
+                        isCompactHeight = layout.isCompactHeight
                     )
                 }
             }

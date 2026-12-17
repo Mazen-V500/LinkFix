@@ -14,6 +14,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -151,12 +152,14 @@ fun StatusPill(
     contentColor: Color,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
-    showWarning: Boolean = false
+    showWarning: Boolean = false,
+    border: BorderStroke? = null
 ) {
     val icon = leadingIcon ?: if (showWarning) Icons.Rounded.WarningAmber else null
     Surface(
         shape = CircleShape,
         color = containerColor,
+        border = border,
         modifier = modifier
     ) {
         Row(

@@ -503,4 +503,105 @@ class CoreLogicTest {
         assertTrue(urls.all { it.startsWith("https://") })
         assertTrue(urls.none { it.contains("youtu", ignoreCase = true) })
     }
+
+    @Test
+    fun adaptiveLayoutInfo_respectsBothWidthAndHeight() {
+        val portraitPhone = com.linkfix.app.ui.theme.AdaptiveLayoutInfo.from(412, 915)
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.COMPACT, portraitPhone.widthClass)
+        assertFalse(portraitPhone.isCompactHeight)
+        assertFalse(portraitPhone.canUseTwoPane)
+        assertFalse(portraitPhone.shouldUseTwoColumnGrid(380))
+
+        // Wide phone in landscape: compact height disables two-pane and 2-column grid
+        val landscapePhone = com.linkfix.app.ui.theme.AdaptiveLayoutInfo.from(915, 412)
+        assertTrue(landscapePhone.isCompactHeight)
+        assertFalse(landscapePhone.canUseTwoPane)
+        assertFalse(landscapePhone.shouldUseTwoColumnGrid(867))
+        assertEquals(720f, landscapePhone.singlePaneListMaxWidth.value, 0f)
+
+        // Square / unfolded foldable: centered 640 dp single-column, no squished grid
+        val squareFoldable = com.linkfix.app.ui.theme.AdaptiveLayoutInfo.from(720, 720)
+        assertFalse(squareFoldable.isCompactHeight)
+        assertFalse(squareFoldable.canUseTwoPane)
+        assertEquals(640f, squareFoldable.singlePaneListMaxWidth.value, 0f)
+        assertFalse(squareFoldable.shouldUseTwoColumnGrid(672))
+
+        // Short wide viewport just below two-pane height threshold (840x490)
+        val shortWide = com.linkfix.app.ui.theme.AdaptiveLayoutInfo.from(840, 490)
+        assertFalse(shortWide.isCompactHeight)
+        assertFalse(shortWide.canUseTwoPane)
+        assertFalse(shortWide.shouldUseTwoColumnGrid(759))
+        assertTrue(shortWide.shouldUseTwoColumnGrid(760))
+
+        // Spacious tablet / large unfolded foldable enables two-pane
+        val tablet = com.linkfix.app.ui.theme.AdaptiveLayoutInfo.from(840, 500)
+        assertFalse(tablet.isCompactHeight)
+        assertTrue(tablet.canUseTwoPane)
+        assertEquals(360f, com.linkfix.app.ui.theme.AdaptiveLayoutInfo.MIN_LIST_PANE_WIDTH.value, 0f)
+        assertEquals(560f, com.linkfix.app.ui.theme.AdaptiveLayoutInfo.MAX_SHEET_WIDTH.value, 0f)
+    }
+
+    @Test
+    fun themeAndConflictColors_meetWcagAaContrast() {
+        val schemes = listOf(
+            com.linkfix.app.ui.theme.FallbackLightColors,
+            com.linkfix.app.ui.theme.FallbackDarkColors
+        )
+        for (scheme in schemes) {
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onPrimary, scheme.primary) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onSecondary, scheme.secondary) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onTertiary, scheme.tertiary) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onTertiaryContainer, scheme.tertiaryContainer) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onError, scheme.error) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onErrorContainer, scheme.errorContainer) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onSurface, scheme.surfaceContainerHigh) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onSurfaceVariant, scheme.surfaceContainerHigh) >= 4.5)
+
+            val conflict = com.linkfix.app.ui.theme.conflictColorsFor(scheme)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(conflict.onPill, conflict.pillContainer) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(conflict.accent, conflict.bannerContainer) >= 4.5)
+            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(conflict.accent, scheme.surface) >= 4.5)
+        }
+    }
+
+    @Test
+    fun expressiveMorphRadius_staysBoundedAndMorphs() {
+        val phases = listOf(-0.25f, 0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.75f)
+        for (p in phases) {
+            for (deg in 0 until 360 step 15) {
+                val theta = (deg * Math.PI / 180.0).toFloat()
+                val r = com.linkfix.app.ui.components.expressiveMorphRadius(theta, p)
+                assertTrue("Radius out of bounds: $r", r in 0.45f..1.0f)
+            }
+        }
+        val atZero = com.linkfix.app.ui.components.expressiveMorphRadius(0f, 0f)
+        val atQuarter = com.linkfix.app.ui.components.expressiveMorphRadius(0f, 0.25f)
+        assertTrue(kotlin.math.abs(atZero - atQuarter) > 0.02f)
+    }
+
+    @Test
+    fun menuScrubState_managesTapAndDragLifecycle() {
+        val state = com.linkfix.app.ui.components.ExpressiveMenuScrubState()
+        assertFalse(state.expanded)
+        assertFalse(state.isDragScrubbing)
+        assertNull(state.hoveredItemId)
+
+        state.openByTap()
+        assertTrue(state.expanded)
+        assertFalse(state.isDragScrubbing)
+
+        state.toggleByTap()
+        assertFalse(state.expanded)
+
+        state.startDragScrub()
+        assertTrue(state.expanded)
+        assertTrue(state.isDragScrubbing)
+
+        state.cancelDragScrub()
+        assertFalse(state.expanded)
+        assertFalse(state.isDragScrubbing)
+        assertNull(state.hoveredItemId)
+    }
 }

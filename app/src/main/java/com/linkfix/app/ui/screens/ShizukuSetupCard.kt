@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,8 +61,10 @@ import androidx.compose.ui.unit.dp
 import com.linkfix.app.R
 import com.linkfix.app.shizuku.ShizukuManager
 import com.linkfix.app.shizuku.ShizukuStatus
+import com.linkfix.app.ui.components.ExpressiveContainedLoadingIndicator
 import com.linkfix.app.ui.components.LinkFixBrandMark
 import com.linkfix.app.ui.components.openExternalHttpUrl
+import com.linkfix.app.ui.theme.rememberConflictColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -73,9 +74,11 @@ fun ShizukuSetupScreen(
     onRequestPermission: () -> Unit,
     onRecheck: () -> Unit,
     onOpenTestLink: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    isCompactHeight: Boolean = false
 ) {
     val context = LocalContext.current
+    val conflictColors = rememberConflictColors()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -87,7 +90,10 @@ fun ShizukuSetupScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 32.dp),
+                .padding(
+                    horizontal = 24.dp,
+                    vertical = if (isCompactHeight) 16.dp else 32.dp
+                ),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -97,8 +103,8 @@ fun ShizukuSetupScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-            LinkFixBrandMark(size = 64.dp)
-            Spacer(Modifier.height(16.dp))
+            LinkFixBrandMark(size = if (isCompactHeight) 48.dp else 64.dp)
+            Spacer(Modifier.height(if (isCompactHeight) 10.dp else 16.dp))
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium,
@@ -112,7 +118,7 @@ fun ShizukuSetupScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(if (isCompactHeight) 16.dp else 28.dp))
 
             Card(
                 shape = MaterialTheme.shapes.extraLarge,
@@ -124,12 +130,12 @@ fun ShizukuSetupScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(if (isCompactHeight) 20.dp else 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     when (status) {
                         ShizukuStatus.Checking, ShizukuStatus.Connecting -> {
-                            CircularProgressIndicator(strokeWidth = 3.5.dp)
+                            ExpressiveContainedLoadingIndicator()
                             Spacer(Modifier.height(18.dp))
                             Text(
                                 text = stringResource(
@@ -206,8 +212,8 @@ fun ShizukuSetupScreen(
                         ShizukuStatus.NotRunning -> {
                             StatusIconBadge(
                                 icon = Icons.Rounded.WarningAmber,
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                containerColor = conflictColors.pillContainer,
+                                contentColor = conflictColors.accent
                             )
                             Spacer(Modifier.height(16.dp))
                             Text(

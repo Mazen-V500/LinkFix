@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,11 +31,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -60,7 +63,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
@@ -70,7 +72,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,14 +99,19 @@ import com.linkfix.app.model.DomainEntry
 import com.linkfix.app.ui.components.AppIcon
 import com.linkfix.app.ui.components.DomainStatusPill
 import com.linkfix.app.ui.components.ExpressiveDropdownMenu
+import com.linkfix.app.ui.components.ExpressiveMenuAnchor
 import com.linkfix.app.ui.components.ExpressiveMenuGroup
 import com.linkfix.app.ui.components.ExpressiveMenuItem
+import com.linkfix.app.ui.components.ExpressiveWavyLinearIndicator
 import com.linkfix.app.ui.components.LtrContent
 import com.linkfix.app.ui.components.MenuGroupPosition
 import com.linkfix.app.ui.components.StatusPill
 import com.linkfix.app.ui.components.openExternalHttpUrl
+import com.linkfix.app.ui.components.rememberExpressiveMenuScrubState
+import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
 import com.linkfix.app.ui.theme.LinkFixCardShape
 import com.linkfix.app.ui.theme.WindowWidthClass
+import com.linkfix.app.ui.theme.rememberConflictColors
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -124,17 +133,25 @@ fun AppDetailScreen(
     onReset: () -> Unit,
     onLaunchFailed: () -> Unit,
     widthClass: WindowWidthClass = WindowWidthClass.COMPACT,
+    isCompactHeight: Boolean = false,
     showBackButton: Boolean = true,
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     showSnackbarHost: Boolean = true
 ) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var menuExpanded by remember { mutableStateOf(false) }
+    val conflictColors = rememberConflictColors()
+    val topAppBarState = rememberTopAppBarState()
+    val scrollBehavior = if (isCompactHeight) {
+        TopAppBarDefaults.pinnedScrollBehavior(topAppBarState)
+    } else {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topAppBarState)
+    }
+    val menuScrubState = rememberExpressiveMenuScrubState()
     var showResetConfirm by rememberSaveable(app.packageName) { mutableStateOf(false) }
 
-    LaunchedEffect(app.packageName) {
-        scrollBehavior.state.heightOffset = 0f
+    LaunchedEffect(app.packageName, isCompactHeight) {
+        topAppBarState.heightOffset = 0f
+        topAppBarState.contentOffset = 0f
     }
 
     val competingApps = remember(conflicts) { conflicts.groupBy { it.competingPackage } }
@@ -150,6 +167,9 @@ fun AppDetailScreen(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
+            modifier = Modifier
+                .widthIn(max = AdaptiveLayoutInfo.MAX_SHEET_WIDTH)
+                .imePadding(),
             title = { Text(stringResource(R.string.reset_confirm_title)) },
             text = { Text(stringResource(R.string.reset_confirm_body, app.appLabel)) },
             confirmButton = {
@@ -174,6 +194,10 @@ fun AppDetailScreen(
         )
     }
 
+    val topBarInsets = contentWindowInsets.only(
+        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+    )
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -184,102 +208,117 @@ fun AppDetailScreen(
             }
         },
         topBar = {
-            MediumTopAppBar(
-                scrollBehavior = scrollBehavior,
-                windowInsets = contentWindowInsets.only(
-                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal
-                ),
-                colors = TopAppBarDefaults.mediumTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
-                navigationIcon = {
-                    if (showBackButton) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.action_back)
-                            )
-                        }
+            val navIcon: @Composable () -> Unit = {
+                if (showBackButton) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back)
+                        )
                     }
-                },
-                title = {
-                    Text(
-                        text = app.appLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold
+                }
+            }
+            val titleContent: @Composable () -> Unit = {
+                Text(
+                    text = app.appLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            val actionsContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                Box {
+                    ExpressiveMenuAnchor(
+                        scrubState = menuScrubState,
+                        icon = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.action_more_options)
                     )
-                },
-                actions = {
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = stringResource(R.string.action_more_options)
+                    ExpressiveDropdownMenu(
+                        expanded = menuScrubState.expanded,
+                        onDismissRequest = { menuScrubState.dismiss() },
+                        scrubState = menuScrubState
+                    ) {
+                        ExpressiveMenuGroup(position = MenuGroupPosition.FIRST) {
+                            if (canLaunchApp) {
+                                ExpressiveMenuItem(
+                                    text = stringResource(R.string.action_open_app),
+                                    icon = Icons.AutoMirrored.Rounded.Launch,
+                                    onClick = {
+                                        menuScrubState.dismiss()
+                                        if (!launchApp(context, app.packageName)) {
+                                            onLaunchFailed()
+                                        }
+                                    }
+                                )
+                            }
+                            ExpressiveMenuItem(
+                                text = stringResource(R.string.action_system_app_settings),
+                                icon = Icons.Rounded.Settings,
+                                onClick = {
+                                    menuScrubState.dismiss()
+                                    openAppSystemSettings(context, app.packageName)
+                                }
+                            )
+                            ExpressiveMenuItem(
+                                text = stringResource(R.string.action_system_open_by_default),
+                                icon = Icons.Rounded.Link,
+                                onClick = {
+                                    menuScrubState.dismiss()
+                                    openAppDefaultLinksSettings(context, app.packageName)
+                                }
                             )
                         }
-                        ExpressiveDropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
-                        ) {
-                            ExpressiveMenuGroup(position = MenuGroupPosition.FIRST) {
-                                if (canLaunchApp) {
-                                    ExpressiveMenuItem(
-                                        text = stringResource(R.string.action_open_app),
-                                        icon = Icons.AutoMirrored.Rounded.Launch,
-                                        onClick = {
-                                            menuExpanded = false
-                                            if (!launchApp(context, app.packageName)) {
-                                                onLaunchFailed()
-                                            }
-                                        }
-                                    )
+                        ExpressiveMenuGroup(position = MenuGroupPosition.MIDDLE) {
+                            ExpressiveMenuItem(
+                                text = stringResource(R.string.action_reverify),
+                                icon = Icons.Rounded.Refresh,
+                                enabled = !isBusy,
+                                onClick = {
+                                    menuScrubState.dismiss()
+                                    onReVerify()
                                 }
-                                ExpressiveMenuItem(
-                                    text = stringResource(R.string.action_system_app_settings),
-                                    icon = Icons.Rounded.Settings,
-                                    onClick = {
-                                        menuExpanded = false
-                                        openAppSystemSettings(context, app.packageName)
-                                    }
-                                )
-                                ExpressiveMenuItem(
-                                    text = stringResource(R.string.action_system_open_by_default),
-                                    icon = Icons.Rounded.Link,
-                                    onClick = {
-                                        menuExpanded = false
-                                        openAppDefaultLinksSettings(context, app.packageName)
-                                    }
-                                )
-                            }
-                            ExpressiveMenuGroup(position = MenuGroupPosition.MIDDLE) {
-                                ExpressiveMenuItem(
-                                    text = stringResource(R.string.action_reverify),
-                                    icon = Icons.Rounded.Refresh,
-                                    enabled = !isBusy,
-                                    onClick = {
-                                        menuExpanded = false
-                                        onReVerify()
-                                    }
-                                )
-                            }
-                            ExpressiveMenuGroup(position = MenuGroupPosition.LAST) {
-                                ExpressiveMenuItem(
-                                    text = stringResource(R.string.action_reset),
-                                    icon = Icons.Rounded.RestartAlt,
-                                    enabled = !isBusy,
-                                    isDestructive = true,
-                                    onClick = {
-                                        menuExpanded = false
-                                        showResetConfirm = true
-                                    }
-                                )
-                            }
+                            )
+                        }
+                        ExpressiveMenuGroup(position = MenuGroupPosition.LAST) {
+                            ExpressiveMenuItem(
+                                text = stringResource(R.string.action_reset),
+                                icon = Icons.Rounded.RestartAlt,
+                                enabled = !isBusy,
+                                isDestructive = true,
+                                onClick = {
+                                    menuScrubState.dismiss()
+                                    showResetConfirm = true
+                                }
+                            )
                         }
                     }
                 }
-            )
+            }
+            if (isCompactHeight) {
+                TopAppBar(
+                    scrollBehavior = scrollBehavior,
+                    windowInsets = topBarInsets,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    navigationIcon = navIcon,
+                    title = titleContent,
+                    actions = actionsContent
+                )
+            } else {
+                MediumTopAppBar(
+                    scrollBehavior = scrollBehavior,
+                    windowInsets = topBarInsets,
+                    colors = TopAppBarDefaults.mediumTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    navigationIcon = navIcon,
+                    title = titleContent,
+                    actions = actionsContent
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -288,7 +327,7 @@ fun AppDetailScreen(
                 .padding(innerPadding)
         ) {
             if (isBusy) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                ExpressiveWavyLinearIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -304,7 +343,7 @@ fun AppDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                // Hero card: app identity, Open app (when launchable), master link-handling switch
+                // Hero card: app identity and master link-handling switch
                 item(key = "hero") {
                     Card(
                         shape = MaterialTheme.shapes.large,
@@ -374,8 +413,8 @@ fun AppDetailScreen(
                                                     R.string.badge_unverified_count,
                                                     app.unverifiedCount
                                                 ),
-                                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         if (app.isSystemApp) {
@@ -386,28 +425,6 @@ fun AppDetailScreen(
                                             )
                                         }
                                     }
-                                }
-                            }
-
-                            if (canLaunchApp) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        if (!launchApp(context, app.packageName)) {
-                                            onLaunchFailed()
-                                        }
-                                    },
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.Launch,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.action_open_app))
                                 }
                             }
 
@@ -454,8 +471,9 @@ fun AppDetailScreen(
                         Card(
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                                containerColor = conflictColors.bannerContainer
                             ),
+                            border = BorderStroke(1.dp, conflictColors.bannerBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -463,14 +481,14 @@ fun AppDetailScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.WarningAmber,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onTertiaryContainer
+                                        tint = conflictColors.accent
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = stringResource(R.string.detail_conflict_title),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
@@ -480,17 +498,13 @@ fun AppDetailScreen(
                                 Text(
                                     text = stringResource(R.string.detail_conflict_body, names),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = onResolveConflicts,
                                     enabled = !isBusy,
                                     shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.tertiary,
-                                        contentColor = MaterialTheme.colorScheme.onTertiary
-                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 46.dp)
@@ -672,6 +686,7 @@ private fun DomainRowCard(
     onToggle: (Boolean) -> Unit,
     onOpenDomain: () -> Unit
 ) {
+    val conflictColors = rememberConflictColors()
     Surface(
         shape = LinkFixCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -707,9 +722,10 @@ private fun DomainRowCard(
                     if (isContested) {
                         StatusPill(
                             text = stringResource(R.string.badge_conflict_single),
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            showWarning = true
+                            containerColor = conflictColors.pillContainer,
+                            contentColor = conflictColors.onPill,
+                            showWarning = true,
+                            border = BorderStroke(1.dp, conflictColors.pillBorder)
                         )
                     }
                     if (sharedAppCount >= 2) {
