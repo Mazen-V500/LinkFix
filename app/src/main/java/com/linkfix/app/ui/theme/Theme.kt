@@ -11,20 +11,15 @@
 package com.linkfix.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import kotlin.math.max
-import kotlin.math.min
 
 internal val FallbackLightColors = lightColorScheme(
     primary = Color(0xFF0B57D0),
@@ -96,66 +91,6 @@ internal val FallbackDarkColors = darkColorScheme(
     inversePrimary = Color(0xFF0B57D0)
 )
 
-/**
- * Restrained, high-contrast semantic caution palette for domain conflicts and
- * non-fatal warnings. Derived from the active [ColorScheme]'s surface tone so it
- * stays legible and low-glare in both Light and Dark modes regardless of whether
- * Dynamic Color is enabled or what wallpaper hue the system picks.
- */
-@Immutable
-data class LinkFixConflictColors(
-    val bannerContainer: Color,
-    val bannerBorder: Color,
-    val pillContainer: Color,
-    val pillBorder: Color,
-    val onPill: Color,
-    val accent: Color
-)
-
-private val DarkAmberSeed = Color(0xFFE3B974)
-private val DarkAmberAccent = Color(0xFFE5BE7C)
-private val DarkAmberOnPill = Color(0xFFF4D9A6)
-
-private val LightAmberSeed = Color(0xFF9C6B1E)
-private val LightAmberAccent = Color(0xFF7D4F0C)
-private val LightAmberOnPill = Color(0xFF653E06)
-
-fun conflictColorsFor(colorScheme: ColorScheme): LinkFixConflictColors {
-    val isDark = colorScheme.surface.luminance() < 0.5f
-    return if (isDark) {
-        LinkFixConflictColors(
-            bannerContainer = colorScheme.surfaceContainerHigh,
-            bannerBorder = DarkAmberSeed.copy(alpha = 0.34f),
-            pillContainer = DarkAmberSeed.copy(alpha = 0.16f)
-                .compositeOver(colorScheme.surfaceContainerHigh),
-            pillBorder = DarkAmberSeed.copy(alpha = 0.32f),
-            onPill = DarkAmberOnPill,
-            accent = DarkAmberAccent
-        )
-    } else {
-        LinkFixConflictColors(
-            bannerContainer = colorScheme.surfaceContainerLow,
-            bannerBorder = LightAmberSeed.copy(alpha = 0.30f),
-            pillContainer = LightAmberSeed.copy(alpha = 0.14f)
-                .compositeOver(colorScheme.surfaceContainerLow),
-            pillBorder = LightAmberSeed.copy(alpha = 0.28f),
-            onPill = LightAmberOnPill,
-            accent = LightAmberAccent
-        )
-    }
-}
-
-@Composable
-fun rememberConflictColors(): LinkFixConflictColors =
-    conflictColorsFor(MaterialTheme.colorScheme)
-
-internal fun wcagContrastRatio(foreground: Color, background: Color): Double {
-    val effectiveFg = if (foreground.alpha < 1f) foreground.compositeOver(background) else foreground
-    val l1 = effectiveFg.luminance().toDouble()
-    val l2 = background.luminance().toDouble()
-    return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
-}
-
 @Composable
 fun LinkFixTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -171,8 +106,9 @@ fun LinkFixTheme(
         else -> FallbackLightColors
     }
 
-    MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
+        motionScheme = MotionScheme.expressive(),
         typography = LinkFixTypography,
         shapes = LinkFixShapes,
         content = content

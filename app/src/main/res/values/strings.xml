@@ -209,4 +209,9 @@
     <string name="settings_view_shell_logs">View Shell logs</string>
     <string name="detail_empty_pane_title">Select an app</string>
     <string name="detail_empty_pane_subtitle">Choose an app from the list to inspect and manage its supported links.</string>
+    <string name="action_search">Search</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_open_shizuku_subtitle">Open the Shizuku companion app</string>
+    <string name="settings_shizuku_not_installed">Not installed</string>
+    <string name="settings_shizuku_repo_title">Shizuku GitHub repository</string>
 </resources>

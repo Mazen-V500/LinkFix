@@ -19,13 +19,13 @@ Modern Android OEM skins — such as **HONOR MagicOS 10 / 11** — sometimes res
 ## Features
 
 - **Smart Priority Sorting:** Automatically surfaces apps with **Conflicts** first, followed by **Unverified (`1024`)** apps, then alphabetically (prioritizing user apps over system apps when viewing **All**).
-- **Conflict Detection & One-Tap Resolution:** Identifies competing apps claiming the same domains and lets you disable the conflicting app(s) and approve your chosen app in one tap.
-- **Full Per-App Control:** Master *Open supported links* switch, per-domain toggles, **Force Approve**, **Enable All**, **Open App** launcher button, plus **Re-verify**, **Reset**, **System App Settings**, **System Open-by-Default Settings**, and **Shell Logs**.
-- **Broad App Discovery:** Finds any installed user app declaring `http`/`https` links (via `pm get-app-links` and `dumpsys package resolvers`), plus direct search-and-inspect by app name or package ID — no hardcoded package lists.
+- **Conflict Detection & Same-Domain Lookup:** Identifies competing apps claiming the same domains, lets you inspect every app registered for any domain and assign it cleanly in one tap, or disable conflicting apps and approve your chosen app.
+- **Full Per-App Control:** Master *Open supported links* switch, per-domain toggles, **Force Approve**, and **Enable All**, plus a segmented Material 3 Expressive overflow menu (with **drag-to-open scrubbing**) containing **Open App**, **System App Settings**, **System Open-by-Default Settings**, **Re-verify**, and **Reset**.
+- **Broad App Discovery & Always-Accessible Search:** Finds any installed user app declaring `http`/`https` links (via `pm get-app-links` and `dumpsys package resolvers`), keeps search pinned beneath the collapsing top bar (or as an expandable inline bar in compact landscape), and supports direct package inspection — no hardcoded package lists.
 - **Custom Link Tester:** Paste any HTTP/HTTPS URL to inspect which app Android will actually open (combining `PackageManager` and `pm resolve-activity`), view all matching handlers, jump straight into any handler's settings, or launch the link directly.
-- **Lightweight JSON Backup & Restore:** Export and import your link-handling states and domain selections using Android's Storage Access Framework (SAF) — ideal after updating or reinstalling apps.
-- **Material You 3 Expressive Design:** Dynamic Color (Android 12+ wallpaper Monet theming with full light/dark fallback palettes), edge-to-edge layout, predictive back gesture animations, segmented grouped lists, and automatic RTL/LTR mirroring.
-- **8 Languages Included:** English, Simplified Chinese (`zh-CN`), Hindi (`hi`), Spanish (`es`), Arabic (`ar`), French (`fr`), Portuguese (`pt`), and Russian (`ru`), with Android 13+ per-app language picker support.
+- **Unified Settings:** Configure theme mode (*System / Light / Dark*), toggle Dynamic Color, choose the in-app language (Android 12+), export/import lightweight JSON backups via SAF, opt in to in-memory **Shell Logs** (off by default), and jump straight to the **Shizuku** app or repository.
+- **Official Material 3 Expressive Design (`1.5.0`):** `MaterialExpressiveTheme` with `MotionScheme.expressive()`, authentic Dynamic Color and baseline light/dark fallback tokens, official expressive loading and pull-to-refresh indicators, `DropdownMenuPopup` / `DropdownMenuGroup` menus, true edge-to-edge layout, predictive back gesture animations, adaptive layouts across phones, landscape, square foldables, and two-pane tablets, and automatic RTL/LTR mirroring.
+- **8 Languages Included:** English, Simplified Chinese (`zh-CN`), Hindi (`hi`), Spanish (`es`), Arabic (`ar`), French (`fr`), Portuguese (`pt`), and Russian (`ru`).
 - **Hardened Shizuku IPC:** All `pm` and `dumpsys` commands run strictly as allowlisted `argv` arrays (zero `sh -c` shell interpolation) with strict package, domain, and URL validation across both the app and the privileged `ShellUserService` boundary.
 
 ---
@@ -63,8 +63,8 @@ KEY_PASSWORD="..." \
 
 ## Architecture & Security Notes
 
-- **Android 12+ (API 31–35)**, **Kotlin**, **Jetpack Compose**, and **Material 3**.
-- **Pure Kotlin Core:** `AppLinksParser`, conflict graph computation, and versioned JSON backup (`org.json`) run in pure Kotlin shrunk by R8, keeping the release APK lean without bundling native `.so` binaries.
+- **Android 12+ (API 31+, `compileSdk 37`)**, **Kotlin**, **Jetpack Compose**, and **Material 3 Expressive (`1.5.0`)**.
+- **Pure Kotlin Core:** `AppLinksParser`, conflict graph computation, and versioned JSON backup (`org.json`) run in pure Kotlin shrunk by R8, keeping the release APK lean without bundling a custom Rust/C++ `.so` library.
 - **No `sh -c`:** Shizuku commands are executed via direct `argv` invocation (`Shizuku.newProcess` with a lazy `ShellUserService` AIDL fallback) validated against a strict command allowlist in `InputValidator`.
 - **No trackers, ads, or analytics.**
 

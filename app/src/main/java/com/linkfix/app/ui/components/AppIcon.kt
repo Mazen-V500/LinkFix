@@ -14,7 +14,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,12 +47,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.linkfix.app.R
+import com.linkfix.app.model.DomainEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -76,8 +77,8 @@ private object AppIconCache {
 @Composable
 fun AppIcon(
     packageName: String,
-    size: Dp = 44.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp
 ) {
     val context = LocalContext.current
     var bitmap by remember(packageName) { mutableStateOf(AppIconCache.get(packageName)) }
@@ -133,8 +134,8 @@ fun AppIcon(
  */
 @Composable
 fun LinkFixBrandMark(
-    size: Dp = 36.dp,
     modifier: Modifier = Modifier,
+    size: Dp = 36.dp,
     tint: Color = MaterialTheme.colorScheme.primary
 ) {
     Icon(
@@ -152,14 +153,12 @@ fun StatusPill(
     contentColor: Color,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
-    showWarning: Boolean = false,
-    border: BorderStroke? = null
+    showWarning: Boolean = false
 ) {
     val icon = leadingIcon ?: if (showWarning) Icons.Rounded.WarningAmber else null
     Surface(
         shape = CircleShape,
         color = containerColor,
-        border = border,
         modifier = modifier
     ) {
         Row(
@@ -200,26 +199,20 @@ fun LtrContent(content: @Composable () -> Unit) {
 
 @Composable
 fun DomainStatusPill(
-    entry: com.linkfix.app.model.DomainEntry,
-    linkHandlingAllowed: Boolean = true,
-    modifier: Modifier = Modifier
+    entry: DomainEntry,
+    modifier: Modifier = Modifier,
+    linkHandlingAllowed: Boolean = true
 ) {
     val label = when {
-        !linkHandlingAllowed -> androidx.compose.ui.res.stringResource(R.string.domain_state_links_off)
-        entry.verificationState == "verified" ->
-            androidx.compose.ui.res.stringResource(R.string.domain_state_verified)
-        entry.verificationState == "approved" ->
-            androidx.compose.ui.res.stringResource(R.string.domain_state_approved)
-        entry.verificationState == "system_configured" ->
-            androidx.compose.ui.res.stringResource(R.string.domain_state_system)
-        entry.isUserEnabled ->
-            androidx.compose.ui.res.stringResource(R.string.domain_state_user_enabled)
-        entry.isUserDisabled ->
-            androidx.compose.ui.res.stringResource(R.string.domain_state_user_disabled)
+        !linkHandlingAllowed -> stringResource(R.string.domain_state_links_off)
+        entry.verificationState == "verified" -> stringResource(R.string.domain_state_verified)
+        entry.verificationState == "approved" -> stringResource(R.string.domain_state_approved)
+        entry.verificationState == "system_configured" -> stringResource(R.string.domain_state_system)
+        entry.isUserEnabled -> stringResource(R.string.domain_state_user_enabled)
+        entry.isUserDisabled -> stringResource(R.string.domain_state_user_disabled)
         entry.verificationState.toIntOrNull()?.let { it >= 1024 } == true ->
-            androidx.compose.ui.res.stringResource(R.string.domain_state_unverified_code, entry.verificationState)
-        entry.verificationState == "none" ->
-            androidx.compose.ui.res.stringResource(R.string.domain_state_none)
+            stringResource(R.string.domain_state_unverified_code, entry.verificationState)
+        entry.verificationState == "none" -> stringResource(R.string.domain_state_none)
         else -> entry.verificationState
     }
 
@@ -229,7 +222,7 @@ fun DomainStatusPill(
         entry.isEffectivelyActive ->
             MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         entry.isNumericFailure ->
-            MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+            MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         else ->
             MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }

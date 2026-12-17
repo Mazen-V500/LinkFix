@@ -17,6 +17,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Process
+import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import com.linkfix.app.R
 import com.linkfix.app.model.AppLinkInfo
 import com.linkfix.app.model.BackupImportSummary
@@ -30,9 +32,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import java.util.Locale
 
 data class LoadedLinksBundle(
@@ -57,8 +61,8 @@ class AppLinksRepository(
         .coerceIn(0, 99_999)
         .toString()
 
-    private fun str(@androidx.annotation.StringRes id: Int, vararg args: Any): String {
-        val localized = androidx.core.content.ContextCompat.getContextForLanguage(context)
+    private fun str(@StringRes id: Int, vararg args: Any): String {
+        val localized = ContextCompat.getContextForLanguage(context)
         return if (args.isEmpty()) localized.getString(id) else localized.getString(id, *args)
     }
 
@@ -372,6 +376,7 @@ class AppLinksRepository(
         val failedList = mutableListOf<String>()
 
         for (domain in validDomains) {
+            coroutineContext.ensureActive()
             if (!enabled) {
                 shizuku.runCommand(
                     arrayOf("pm", "set-app-links", "--package", pkg, "0", domain),
@@ -610,19 +615,23 @@ class AppLinksRepository(
             addCategory(Intent.CATEGORY_DEFAULT)
         }
 
-        val resolvedDefault = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-        }
+        val resolvedDefault = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+        }.getOrNull()
 
-        val queried = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-        }
+        val queried = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            }
+        }.getOrDefault(emptyList())
 
         // Also query shell `pm resolve-activity` when Shizuku is reachable to reflect
         // system-level App Links resolution accurately.
@@ -712,6 +721,7 @@ class AppLinksRepository(
         var failed = 0
 
         for (entry in parsed.entries) {
+            coroutineContext.ensureActive()
             if (!isPackageInstalled(entry.packageName)) {
                 skippedNotInstalled++
                 continue

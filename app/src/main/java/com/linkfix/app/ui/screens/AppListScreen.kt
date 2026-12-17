@@ -10,7 +10,8 @@
 
 package com.linkfix.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,12 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -51,15 +57,20 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -68,20 +79,31 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -93,18 +115,12 @@ import com.linkfix.app.model.InstalledUserApp
 import com.linkfix.app.security.InputValidator
 import com.linkfix.app.ui.LinkFixUiState
 import com.linkfix.app.ui.components.AppIcon
-import com.linkfix.app.ui.components.ExpressiveContainedLoadingIndicator
-import com.linkfix.app.ui.components.ExpressivePullToRefreshIndicator
-import com.linkfix.app.ui.components.ExpressiveWavyLinearIndicator
 import com.linkfix.app.ui.components.LinkFixBrandMark
 import com.linkfix.app.ui.components.LtrContent
 import com.linkfix.app.ui.components.StatusPill
 import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
-import com.linkfix.app.ui.theme.LinkFixCardShape
-import com.linkfix.app.ui.theme.LinkFixConflictColors
-import com.linkfix.app.ui.theme.rememberConflictColors
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppListScreen(
     state: LinkFixUiState,
@@ -117,6 +133,7 @@ fun AppListScreen(
     onRefresh: () -> Unit,
     onOpenTestLink: () -> Unit,
     onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
     isCompactHeight: Boolean = false,
     allowGrid: Boolean = false,
     maxContentWidth: Dp = AdaptiveLayoutInfo.MAX_CONTENT_WIDTH,
@@ -125,9 +142,51 @@ fun AppListScreen(
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     showSnackbarHost: Boolean = true
 ) {
-    val conflictColors = rememberConflictColors()
     val topAppBarState = rememberTopAppBarState()
     val pullToRefreshState = rememberPullToRefreshState()
+    val searchBarState = rememberSearchBarState()
+    val searchTextFieldState = rememberTextFieldState(initialText = state.searchQuery)
+    val focusManager = LocalFocusManager.current
+
+    var isCompactSearchOpen by rememberSaveable { mutableStateOf(state.searchQuery.isNotEmpty()) }
+    var lastDispatchedQuery by remember { mutableStateOf(state.searchQuery) }
+    val currentOnSearchChange by rememberUpdatedState(onSearchChange)
+    val compactSearchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(state.searchQuery) {
+        if (state.searchQuery != lastDispatchedQuery) {
+            lastDispatchedQuery = state.searchQuery
+            if (searchTextFieldState.text.toString() != state.searchQuery) {
+                searchTextFieldState.setTextAndPlaceCursorAtEnd(state.searchQuery)
+            }
+        }
+        if (state.searchQuery.isNotEmpty()) {
+            isCompactSearchOpen = true
+        }
+    }
+
+    LaunchedEffect(searchTextFieldState) {
+        snapshotFlow { searchTextFieldState.text.toString() }
+            .collect { text ->
+                if (text != lastDispatchedQuery) {
+                    lastDispatchedQuery = text
+                    currentOnSearchChange(text)
+                }
+            }
+    }
+
+    LaunchedEffect(isCompactHeight, isCompactSearchOpen) {
+        if (isCompactHeight && isCompactSearchOpen) {
+            compactSearchFocusRequester.requestFocus()
+        }
+    }
+
+    BackHandler(enabled = isCompactHeight && isCompactSearchOpen) {
+        if (state.searchQuery.isNotEmpty()) {
+            onSearchChange("")
+        }
+        isCompactSearchOpen = false
+    }
 
     val scrollBehavior = if (isCompactHeight) {
         TopAppBarDefaults.pinnedScrollBehavior(topAppBarState)
@@ -143,6 +202,19 @@ fun AppListScreen(
     val isTopBarExpanded by remember(isCompactHeight, topAppBarState) {
         derivedStateOf { isCompactHeight || topAppBarState.collapsedFraction < 0.01f }
     }
+
+    val isTopBarScrolled by remember(topAppBarState) {
+        derivedStateOf { topAppBarState.overlappedFraction > 0.01f }
+    }
+    val pinnedSearchBg by animateColorAsState(
+        targetValue = if (isTopBarScrolled) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "pinned_search_bg"
+    )
 
     LaunchedEffect(isCompactHeight) {
         if (isCompactHeight) {
@@ -165,7 +237,7 @@ fun AppListScreen(
     )
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = contentWindowInsets,
         snackbarHost = {
@@ -203,21 +275,94 @@ fun AppListScreen(
                 }
             }
             if (isCompactHeight) {
-                TopAppBar(
-                    scrollBehavior = scrollBehavior,
-                    windowInsets = topBarInsets,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                    ),
-                    title = titleContent,
-                    actions = actionsContent
-                )
+                if (isCompactSearchOpen && !state.isLoading) {
+                    TopAppBar(
+                        scrollBehavior = scrollBehavior,
+                        windowInsets = topBarInsets,
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                        ),
+                        navigationIcon = {
+                            IconButton(
+                                onClick = {
+                                    if (state.searchQuery.isNotEmpty()) {
+                                        onSearchChange("")
+                                    }
+                                    isCompactSearchOpen = false
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(R.string.action_back)
+                                )
+                            }
+                        },
+                        title = {
+                            TextField(
+                                value = state.searchQuery,
+                                onValueChange = onSearchChange,
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(R.string.search_placeholder),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    disabledIndicatorColor = Color.Transparent
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(compactSearchFocusRequester)
+                            )
+                        },
+                        actions = {
+                            if (state.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { onSearchChange("") }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.action_clear)
+                                    )
+                                }
+                            }
+                        }
+                    )
+                } else {
+                    TopAppBar(
+                        scrollBehavior = scrollBehavior,
+                        windowInsets = topBarInsets,
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                        ),
+                        title = titleContent,
+                        actions = {
+                            if (!state.isLoading) {
+                                IconButton(onClick = { isCompactSearchOpen = true }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = stringResource(R.string.action_search)
+                                    )
+                                }
+                            }
+                            actionsContent()
+                        }
+                    )
+                }
             } else {
                 MediumTopAppBar(
                     scrollBehavior = scrollBehavior,
                     windowInsets = topBarInsets,
-                    colors = TopAppBarDefaults.mediumTopAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
@@ -232,10 +377,6 @@ fun AppListScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (state.isActionRunning) {
-                ExpressiveWavyLinearIndicator(modifier = Modifier.fillMaxWidth())
-            }
-
             if (state.isLoading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -246,7 +387,7 @@ fun AppListScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.padding(24.dp)
                     ) {
-                        ExpressiveContainedLoadingIndicator()
+                        ContainedLoadingIndicator()
                         Text(
                             text = stringResource(R.string.loading_app_links),
                             style = MaterialTheme.typography.bodyMedium,
@@ -256,37 +397,103 @@ fun AppListScreen(
                     }
                 }
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pullToRefresh(
-                            state = pullToRefreshState,
-                            isRefreshing = state.isRefreshing,
-                            enabled = isTopBarExpanded,
-                            onRefresh = onRefresh
-                        )
-                ) {
-                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                        val innerWidthDp = (maxWidth - horizontalPadding * 2).value
-                            .toInt()
-                            .coerceAtLeast(0)
-                        val useGrid = allowGrid &&
-                            innerWidthDp >= AdaptiveLayoutInfo.MIN_TWO_COLUMN_INNER_WIDTH_DP
-                        val sidePadding = if (useGrid) {
-                            horizontalPadding
-                        } else {
-                            ((maxWidth - maxContentWidth) / 2).coerceAtLeast(horizontalPadding)
-                        }
-                        val emptyMinHeight = (maxHeight - 180.dp).coerceAtLeast(180.dp)
-                        val isEmpty = filteredApps.isEmpty() && unlistedMatches.isEmpty()
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val innerWidthDp = (maxWidth - horizontalPadding * 2).value
+                        .toInt()
+                        .coerceAtLeast(0)
+                    val useGrid = allowGrid &&
+                        innerWidthDp >= AdaptiveLayoutInfo.MIN_TWO_COLUMN_INNER_WIDTH_DP
+                    val sidePadding = if (useGrid) {
+                        horizontalPadding
+                    } else {
+                        ((maxWidth - maxContentWidth) / 2).coerceAtLeast(horizontalPadding)
+                    }
+                    val emptyMinHeight = (maxHeight - 220.dp).coerceAtLeast(160.dp)
+                    val isEmpty = filteredApps.isEmpty() && unlistedMatches.isEmpty()
 
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (!isCompactHeight) {
+                            Surface(
+                                color = pinnedSearchBg,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                SearchBar(
+                                    state = searchBarState,
+                                    inputField = {
+                                        SearchBarDefaults.InputField(
+                                            textFieldState = searchTextFieldState,
+                                            searchBarState = searchBarState,
+                                            onSearch = { focusManager.clearFocus() },
+                                            placeholder = {
+                                                Text(
+                                                    text = stringResource(R.string.search_placeholder),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Search,
+                                                    contentDescription = null
+                                                )
+                                            },
+                                            trailingIcon = {
+                                                if (searchTextFieldState.text.isNotEmpty()) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            searchTextFieldState.clearText()
+                                                            lastDispatchedQuery = ""
+                                                            onSearchChange("")
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Close,
+                                                            contentDescription = stringResource(R.string.action_clear)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = sidePadding,
+                                            end = sidePadding,
+                                            top = 4.dp,
+                                            bottom = 8.dp
+                                        )
+                                )
+                            }
+                        }
+
+                        if (state.isActionRunning) {
+                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+
+                        PullToRefreshBox(
+                            isRefreshing = state.isRefreshing,
+                            onRefresh = onRefresh,
+                            state = pullToRefreshState,
+                            enabled = isTopBarExpanded,
+                            indicator = {
+                                PullToRefreshDefaults.LoadingIndicator(
+                                    state = pullToRefreshState,
+                                    isRefreshing = state.isRefreshing,
+                                    modifier = Modifier.align(Alignment.TopCenter)
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
                         if (useGrid) {
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(2),
                                 contentPadding = PaddingValues(
                                     start = sidePadding,
                                     end = sidePadding,
-                                    top = 2.dp,
+                                    top = 4.dp,
                                     bottom = 24.dp
                                 ),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -294,18 +501,15 @@ fun AppListScreen(
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 item(
-                                    key = "search_and_filters",
+                                    key = "filters_header",
                                     span = { GridItemSpan(maxLineSpan) }
                                 ) {
-                                    SearchAndFiltersHeader(
+                                    FiltersHeader(
                                         totalApps = state.apps.size,
                                         userAppCount = userAppCount,
                                         unverifiedCount = unverifiedCount,
                                         conflictAppTotal = conflictAppTotal,
-                                        searchQuery = state.searchQuery,
                                         selectedFilter = state.selectedFilter,
-                                        conflictColors = conflictColors,
-                                        onSearchChange = onSearchChange,
                                         onFilterSelect = onFilterSelect
                                     )
                                 }
@@ -351,7 +555,6 @@ fun AppListScreen(
                                             app = app,
                                             hasConflict = hasConflict,
                                             isSelected = app.packageName == selectedPackageName,
-                                            conflictColors = conflictColors,
                                             onClick = { onAppClick(app.packageName) },
                                             modifier = Modifier.animateItem()
                                         )
@@ -400,22 +603,19 @@ fun AppListScreen(
                                 contentPadding = PaddingValues(
                                     start = sidePadding,
                                     end = sidePadding,
-                                    top = 2.dp,
+                                    top = 4.dp,
                                     bottom = 24.dp
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                item(key = "search_and_filters") {
-                                    SearchAndFiltersHeader(
+                                item(key = "filters_header") {
+                                    FiltersHeader(
                                         totalApps = state.apps.size,
                                         userAppCount = userAppCount,
                                         unverifiedCount = unverifiedCount,
                                         conflictAppTotal = conflictAppTotal,
-                                        searchQuery = state.searchQuery,
                                         selectedFilter = state.selectedFilter,
-                                        conflictColors = conflictColors,
-                                        onSearchChange = onSearchChange,
                                         onFilterSelect = onFilterSelect
                                     )
                                 }
@@ -455,7 +655,6 @@ fun AppListScreen(
                                             app = app,
                                             hasConflict = hasConflict,
                                             isSelected = app.packageName == selectedPackageName,
-                                            conflictColors = conflictColors,
                                             onClick = { onAppClick(app.packageName) },
                                             modifier = Modifier.animateItem()
                                         )
@@ -492,13 +691,8 @@ fun AppListScreen(
                                 }
                             }
                         }
+                        }
                     }
-
-                    ExpressivePullToRefreshIndicator(
-                        state = pullToRefreshState,
-                        isRefreshing = state.isRefreshing,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
                 }
             }
         }
@@ -506,15 +700,12 @@ fun AppListScreen(
 }
 
 @Composable
-private fun SearchAndFiltersHeader(
+private fun FiltersHeader(
     totalApps: Int,
     userAppCount: Int,
     unverifiedCount: Int,
     conflictAppTotal: Int,
-    searchQuery: String,
     selectedFilter: AppFilter,
-    conflictColors: LinkFixConflictColors,
-    onSearchChange: (String) -> Unit,
     onFilterSelect: (AppFilter) -> Unit
 ) {
     Column(
@@ -535,7 +726,7 @@ private fun SearchAndFiltersHeader(
             },
             style = MaterialTheme.typography.labelMedium,
             color = if (conflictAppTotal > 0) {
-                conflictColors.accent
+                MaterialTheme.colorScheme.error
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
@@ -543,53 +734,6 @@ private fun SearchAndFiltersHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
-
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            TextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.search_placeholder),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChange("") }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.action_clear)
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
 
         Row(
             modifier = Modifier
@@ -608,33 +752,18 @@ private fun SearchAndFiltersHeader(
                 val isConflictHighlight = filter == AppFilter.CONFLICTS && count > 0
                 val chipColors = if (isConflictHighlight) {
                     FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = conflictColors.pillContainer,
-                        selectedLabelColor = conflictColors.onPill,
-                        selectedLeadingIconColor = conflictColors.onPill
+                        selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onErrorContainer
                     )
                 } else {
-                    FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
+                    FilterChipDefaults.filterChipColors()
                 }
                 FilterChip(
                     selected = selected,
                     onClick = { onFilterSelect(filter) },
                     shape = CircleShape,
                     colors = chipColors,
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = selected,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                        selectedBorderColor = if (isConflictHighlight) {
-                            conflictColors.pillBorder
-                        } else {
-                            Color.Transparent
-                        },
-                        selectedBorderWidth = if (isConflictHighlight) 1.dp else 0.dp
-                    ),
                     leadingIcon = if (selected) {
                         {
                             Icon(
@@ -745,7 +874,7 @@ private fun SharedDomainCompareBanner(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = LinkFixCardShape,
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = Modifier
             .fillMaxWidth()
@@ -794,7 +923,6 @@ private fun AppLinkCard(
     app: AppLinkInfo,
     hasConflict: Boolean,
     isSelected: Boolean,
-    conflictColors: LinkFixConflictColors,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -809,13 +937,13 @@ private fun AppLinkCard(
         MaterialTheme.colorScheme.onSurface
     }
     val subtitleColor = if (isSelected) {
-        MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f)
+        MaterialTheme.colorScheme.onSecondaryContainer
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Surface(
-        shape = LinkFixCardShape,
+        shape = MaterialTheme.shapes.medium,
         color = containerColor,
         modifier = modifier
             .fillMaxWidth()
@@ -857,7 +985,7 @@ private fun AppLinkCard(
                             StatusPill(
                                 text = "${app.activeDomainCount}/${app.domains.size}",
                                 containerColor = if (isSelected) {
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+                                    MaterialTheme.colorScheme.surfaceContainerLowest
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerHighest
                                 },
@@ -879,16 +1007,15 @@ private fun AppLinkCard(
                     if (hasConflict) {
                         StatusPill(
                             text = stringResource(R.string.badge_conflict_single),
-                            containerColor = conflictColors.pillContainer,
-                            contentColor = conflictColors.onPill,
-                            showWarning = true,
-                            border = BorderStroke(1.dp, conflictColors.pillBorder)
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            showWarning = true
                         )
                     } else if (app.unverifiedCount > 0) {
                         StatusPill(
                             text = stringResource(R.string.badge_unverified_single),
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                         )
                     }
                 }
@@ -914,7 +1041,7 @@ private fun DirectInspectRow(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = LinkFixCardShape,
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()

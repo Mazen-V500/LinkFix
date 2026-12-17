@@ -24,5 +24,3 @@ val LinkFixShapes = Shapes(
     large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(24.dp)
 )
-
-val LinkFixCardShape = RoundedCornerShape(16.dp)

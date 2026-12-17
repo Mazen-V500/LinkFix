@@ -13,10 +13,11 @@
 # AndroidX AppCompat per-app locale metadata service (Android 12)
 -keep class androidx.appcompat.app.AppLocalesMetadataHolderService { *; }
 
-# JSON backup codec and models
--keep class com.linkfix.app.data.BackupCodec { *; }
--keep class com.linkfix.app.data.ParsedBackup { *; }
--keep class com.linkfix.app.data.PackageBackupEntry { *; }
+# Strip verbose and debug Android logs from release builds
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}
 
 # Preserve generic signatures, annotations, and any future JNI native method signatures
 -keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*

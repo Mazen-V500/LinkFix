@@ -177,6 +177,7 @@ private fun LinkFixApp(
 
     val copiedLogsMsg = stringResource(R.string.msg_logs_copied)
     val launchFailedMsg = stringResource(R.string.error_launch_app_failed)
+    val openFileFailedMsg = stringResource(R.string.error_open_file_failed)
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -544,12 +545,21 @@ private fun LinkFixApp(
                         },
                         onExportBackup = {
                             val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-                            exportLauncher.launch("linkfix-backup-$date.json")
+                            runCatching {
+                                exportLauncher.launch("linkfix-backup-$date.json")
+                            }.onFailure {
+                                viewModel.showMessage(openFileFailedMsg)
+                            }
                         },
                         onImportBackup = {
-                            importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            runCatching {
+                                importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            }.onFailure {
+                                viewModel.showMessage(openFileFailedMsg)
+                            }
                         },
                         onOpenLogs = { viewModel.setShowLogsDialog(true) },
+                        onShowMessage = viewModel::showMessage,
                         widthClass = layout.widthClass,
                         isCompactHeight = layout.isCompactHeight
                     )

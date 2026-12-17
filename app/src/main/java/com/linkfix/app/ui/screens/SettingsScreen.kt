@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.automirrored.rounded.Launch
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ColorLens
@@ -50,6 +51,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.RadioButton
@@ -64,9 +66,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,22 +83,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.linkfix.app.BuildConfig
 import com.linkfix.app.R
 import com.linkfix.app.data.AppLanguage
 import com.linkfix.app.data.ThemeMode
 import com.linkfix.app.data.UserPreferences
-import com.linkfix.app.ui.components.ExpressiveWavyLinearIndicator
+import com.linkfix.app.shizuku.ShizukuManager
 import com.linkfix.app.ui.components.LINKFIX_LICENSE_URL
 import com.linkfix.app.ui.components.LINKFIX_RELEASES_URL
 import com.linkfix.app.ui.components.LINKFIX_REPO_URL
 import com.linkfix.app.ui.components.LinkFixBrandMark
 import com.linkfix.app.ui.components.LtrContent
+import com.linkfix.app.ui.components.SHIZUKU_REPO_URL
+import com.linkfix.app.ui.components.launchPackage
 import com.linkfix.app.ui.components.openExternalHttpUrl
 import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
-import com.linkfix.app.ui.theme.LinkFixCardShape
 import com.linkfix.app.ui.theme.WindowWidthClass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,10 +125,13 @@ fun SettingsScreen(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onOpenLogs: () -> Unit,
+    onShowMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
     widthClass: WindowWidthClass = WindowWidthClass.COMPACT,
     isCompactHeight: Boolean = false
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val topAppBarState = rememberTopAppBarState()
     val scrollBehavior = if (isCompactHeight) {
         TopAppBarDefaults.pinnedScrollBehavior(topAppBarState)
@@ -124,6 +140,28 @@ fun SettingsScreen(
     }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    var shizukuCheckTick by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                shizukuCheckTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val isShizukuLaunchable by produceState(initialValue = false, shizukuCheckTick) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.packageManager.getLaunchIntentForPackage(ShizukuManager.SHIZUKU_PACKAGE) != null
+            }.getOrDefault(false)
+        }
+    }
+
+    val launchFailedMsg = stringResource(R.string.error_launch_app_failed)
+    val noUrlHandlerMsg = stringResource(R.string.test_link_no_handler)
 
     LaunchedEffect(isCompactHeight) {
         if (isCompactHeight) {
@@ -158,7 +196,7 @@ fun SettingsScreen(
     )
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -194,7 +232,7 @@ fun SettingsScreen(
                 MediumTopAppBar(
                     scrollBehavior = scrollBehavior,
                     windowInsets = topBarInsets,
-                    colors = TopAppBarDefaults.mediumTopAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
@@ -210,7 +248,7 @@ fun SettingsScreen(
                 .padding(innerPadding)
         ) {
             if (isBusy) {
-                ExpressiveWavyLinearIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Box(
@@ -355,6 +393,40 @@ fun SettingsScreen(
                     }
                 }
 
+                // Shizuku
+                SettingsSection(title = stringResource(R.string.settings_section_shizuku)) {
+                    SettingsActionRow(
+                        icon = Icons.AutoMirrored.Rounded.Launch,
+                        title = stringResource(R.string.shizuku_open),
+                        subtitle = stringResource(
+                            if (isShizukuLaunchable) {
+                                R.string.settings_open_shizuku_subtitle
+                            } else {
+                                R.string.settings_shizuku_not_installed
+                            }
+                        ),
+                        enabled = isShizukuLaunchable,
+                        onClick = {
+                            if (!launchPackage(context, ShizukuManager.SHIZUKU_PACKAGE)) {
+                                onShowMessage(launchFailedMsg)
+                            }
+                        }
+                    )
+                    SettingsDivider()
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Code,
+                        title = stringResource(R.string.settings_shizuku_repo_title),
+                        subtitle = "RikkaApps/Shizuku",
+                        forceLtrSubtitle = true,
+                        isExternal = true,
+                        onClick = {
+                            if (!openExternalHttpUrl(context, SHIZUKU_REPO_URL)) {
+                                onShowMessage(noUrlHandlerMsg)
+                            }
+                        }
+                    )
+                }
+
                 // About & updates
                 SettingsSection(title = stringResource(R.string.settings_section_about)) {
                     Row(
@@ -396,7 +468,11 @@ fun SettingsScreen(
                         title = stringResource(R.string.about_check_updates),
                         subtitle = stringResource(R.string.about_releases_subtitle),
                         isExternal = true,
-                        onClick = { openExternalHttpUrl(context, LINKFIX_RELEASES_URL) }
+                        onClick = {
+                            if (!openExternalHttpUrl(context, LINKFIX_RELEASES_URL)) {
+                                onShowMessage(noUrlHandlerMsg)
+                            }
+                        }
                     )
                     SettingsDivider()
                     SettingsActionRow(
@@ -405,7 +481,11 @@ fun SettingsScreen(
                         subtitle = "Mazen-V500/LinkFix",
                         forceLtrSubtitle = true,
                         isExternal = true,
-                        onClick = { openExternalHttpUrl(context, LINKFIX_REPO_URL) }
+                        onClick = {
+                            if (!openExternalHttpUrl(context, LINKFIX_REPO_URL)) {
+                                onShowMessage(noUrlHandlerMsg)
+                            }
+                        }
                     )
                     SettingsDivider()
                     SettingsActionRow(
@@ -413,7 +493,11 @@ fun SettingsScreen(
                         title = stringResource(R.string.about_license_title),
                         subtitle = stringResource(R.string.about_license_value),
                         isExternal = true,
-                        onClick = { openExternalHttpUrl(context, LINKFIX_LICENSE_URL) }
+                        onClick = {
+                            if (!openExternalHttpUrl(context, LINKFIX_LICENSE_URL)) {
+                                onShowMessage(noUrlHandlerMsg)
+                            }
+                        }
                     )
                 }
 
@@ -437,7 +521,7 @@ private fun SettingsSection(
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
         Surface(
-            shape = LinkFixCardShape,
+            shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -447,7 +531,7 @@ private fun SettingsSection(
 }
 
 @Composable
-private fun SettingsDivider(startPadding: androidx.compose.ui.unit.Dp = 56.dp) {
+private fun SettingsDivider(startPadding: Dp = 56.dp) {
     HorizontalDivider(
         modifier = Modifier.padding(start = startPadding, end = 16.dp),
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)

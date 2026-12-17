@@ -10,6 +10,7 @@
 
 package com.linkfix.app
 
+import androidx.compose.ui.graphics.luminance
 import com.linkfix.app.data.AppLinksParser
 import com.linkfix.app.data.BackupCodec
 import com.linkfix.app.model.AppLinkInfo
@@ -452,56 +453,44 @@ class CoreLogicTest {
     }
 
     @Test
-    fun menuGroupPosition_computesGraduatedCornerRadii() {
-        val density = androidx.compose.ui.unit.Density(1f)
-        val size = androidx.compose.ui.geometry.Size(200f, 100f)
-
-        assertEquals(
-            com.linkfix.app.ui.components.MenuGroupPosition.SINGLE,
-            com.linkfix.app.ui.components.MenuGroupPosition.forIndex(0, 1)
-        )
-        assertEquals(
-            com.linkfix.app.ui.components.MenuGroupPosition.FIRST,
-            com.linkfix.app.ui.components.MenuGroupPosition.forIndex(0, 3)
-        )
-        assertEquals(
-            com.linkfix.app.ui.components.MenuGroupPosition.MIDDLE,
-            com.linkfix.app.ui.components.MenuGroupPosition.forIndex(1, 3)
-        )
-        assertEquals(
-            com.linkfix.app.ui.components.MenuGroupPosition.LAST,
-            com.linkfix.app.ui.components.MenuGroupPosition.forIndex(2, 3)
-        )
-
-        val single = com.linkfix.app.ui.components.MenuGroupPosition.SINGLE.shape()
-        assertEquals(24f, single.topStart.toPx(size, density), 0f)
-        assertEquals(24f, single.topEnd.toPx(size, density), 0f)
-        assertEquals(24f, single.bottomStart.toPx(size, density), 0f)
-        assertEquals(24f, single.bottomEnd.toPx(size, density), 0f)
-
-        val first = com.linkfix.app.ui.components.MenuGroupPosition.FIRST.shape()
-        assertEquals(24f, first.topStart.toPx(size, density), 0f)
-        assertEquals(24f, first.topEnd.toPx(size, density), 0f)
-        assertEquals(6f, first.bottomStart.toPx(size, density), 0f)
-        assertEquals(6f, first.bottomEnd.toPx(size, density), 0f)
-
-        val middle = com.linkfix.app.ui.components.MenuGroupPosition.MIDDLE.shape()
-        assertEquals(6f, middle.topStart.toPx(size, density), 0f)
-        assertEquals(6f, middle.bottomEnd.toPx(size, density), 0f)
-
-        val last = com.linkfix.app.ui.components.MenuGroupPosition.LAST.shape()
-        assertEquals(6f, last.topStart.toPx(size, density), 0f)
-        assertEquals(6f, last.topEnd.toPx(size, density), 0f)
-        assertEquals(24f, last.bottomStart.toPx(size, density), 0f)
-        assertEquals(24f, last.bottomEnd.toPx(size, density), 0f)
-    }
-
-    @Test
     fun neutralExampleUrls_areNonEmptyAndExcludeYoutube() {
         val urls = com.linkfix.app.ui.components.NEUTRAL_EXAMPLE_URLS
         assertTrue(urls.size >= 4)
         assertTrue(urls.all { it.startsWith("https://") })
         assertTrue(urls.none { it.contains("youtu", ignoreCase = true) })
+    }
+
+    @Test
+    fun commandAllowlist_rejectsUnusedQueryIntentActivities() {
+        assertTrue(
+            InputValidator.isAllowedCommand(
+                arrayOf(
+                    "pm", "resolve-activity", "--brief", "--user", "0",
+                    "-a", "android.intent.action.VIEW",
+                    "-c", "android.intent.category.BROWSABLE",
+                    "-d", "https://example.com"
+                )
+            )
+        )
+        assertFalse(
+            InputValidator.isAllowedCommand(
+                arrayOf(
+                    "pm", "query-intent-activities", "--brief", "--user", "0",
+                    "-a", "android.intent.action.VIEW",
+                    "-c", "android.intent.category.BROWSABLE",
+                    "-d", "https://example.com"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun backupCodec_capsMetadataStrings() {
+        val longStr = "x".repeat(200)
+        val json = """{"format":"linkfix-backup","schemaVersion":1,"appVersion":"$longStr","exportedAt":"$longStr","packages":[]}"""
+        val decoded = BackupCodec.decode(json).getOrThrow()
+        assertEquals(64, decoded.appVersion.length)
+        assertEquals(64, decoded.exportedAt.length)
     }
 
     @Test
@@ -541,63 +530,56 @@ class CoreLogicTest {
         assertEquals(560f, com.linkfix.app.ui.theme.AdaptiveLayoutInfo.MAX_SHEET_WIDTH.value, 0f)
     }
 
+    private fun contrastRatio(
+        fg: androidx.compose.ui.graphics.Color,
+        bg: androidx.compose.ui.graphics.Color
+    ): Double {
+        val l1 = kotlin.math.max(fg.luminance(), bg.luminance()).toDouble()
+        val l2 = kotlin.math.min(fg.luminance(), bg.luminance()).toDouble()
+        return (l1 + 0.05) / (l2 + 0.05)
+    }
+
     @Test
-    fun themeAndConflictColors_meetWcagAaContrast() {
+    fun fallbackThemes_meetWcagAaContrast() {
         val schemes = listOf(
             com.linkfix.app.ui.theme.FallbackLightColors,
             com.linkfix.app.ui.theme.FallbackDarkColors
         )
         for (scheme in schemes) {
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onPrimary, scheme.primary) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onSecondary, scheme.secondary) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onTertiary, scheme.tertiary) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onTertiaryContainer, scheme.tertiaryContainer) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onError, scheme.error) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onErrorContainer, scheme.errorContainer) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onSurface, scheme.surfaceContainerHigh) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(scheme.onSurfaceVariant, scheme.surfaceContainerHigh) >= 4.5)
-
-            val conflict = com.linkfix.app.ui.theme.conflictColorsFor(scheme)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(conflict.onPill, conflict.pillContainer) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(conflict.accent, conflict.bannerContainer) >= 4.5)
-            assertTrue(com.linkfix.app.ui.theme.wcagContrastRatio(conflict.accent, scheme.surface) >= 4.5)
+            assertTrue(contrastRatio(scheme.onPrimary, scheme.primary) >= 4.5)
+            assertTrue(contrastRatio(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5)
+            assertTrue(contrastRatio(scheme.onSecondary, scheme.secondary) >= 4.5)
+            assertTrue(contrastRatio(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5)
+            assertTrue(contrastRatio(scheme.onTertiary, scheme.tertiary) >= 4.5)
+            assertTrue(contrastRatio(scheme.onTertiaryContainer, scheme.tertiaryContainer) >= 4.5)
+            assertTrue(contrastRatio(scheme.onError, scheme.error) >= 4.5)
+            assertTrue(contrastRatio(scheme.onErrorContainer, scheme.errorContainer) >= 4.5)
+            assertTrue(contrastRatio(scheme.onSurface, scheme.surfaceContainerHigh) >= 4.5)
+            assertTrue(contrastRatio(scheme.onSurfaceVariant, scheme.surfaceContainerHigh) >= 4.5)
         }
-    }
-
-    @Test
-    fun expressiveMorphRadius_staysBoundedAndMorphs() {
-        val phases = listOf(-0.25f, 0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.75f)
-        for (p in phases) {
-            for (deg in 0 until 360 step 15) {
-                val theta = (deg * Math.PI / 180.0).toFloat()
-                val r = com.linkfix.app.ui.components.expressiveMorphRadius(theta, p)
-                assertTrue("Radius out of bounds: $r", r in 0.45f..1.0f)
-            }
-        }
-        val atZero = com.linkfix.app.ui.components.expressiveMorphRadius(0f, 0f)
-        val atQuarter = com.linkfix.app.ui.components.expressiveMorphRadius(0f, 0.25f)
-        assertTrue(kotlin.math.abs(atZero - atQuarter) > 0.02f)
     }
 
     @Test
     fun menuScrubState_managesTapAndDragLifecycle() {
-        val state = com.linkfix.app.ui.components.ExpressiveMenuScrubState()
+        val state = com.linkfix.app.ui.components.MenuScrubState()
         assertFalse(state.expanded)
         assertFalse(state.isDragScrubbing)
+        assertFalse(state.popupFocusable)
         assertNull(state.hoveredItemId)
 
         state.openByTap()
         assertTrue(state.expanded)
         assertFalse(state.isDragScrubbing)
+        assertTrue(state.popupFocusable)
 
         state.toggleByTap()
         assertFalse(state.expanded)
+        assertFalse(state.popupFocusable)
 
         state.startDragScrub()
         assertTrue(state.expanded)
         assertTrue(state.isDragScrubbing)
+        assertFalse(state.popupFocusable)
 
         state.cancelDragScrub()
         assertFalse(state.expanded)

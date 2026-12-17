@@ -85,7 +85,7 @@ class ShellUserService : IShellService.Stub() {
             waitThread.join(COMMAND_TIMEOUT_MS)
 
             if (!exited.get()) {
-                runCatching { proc.destroy() }
+                terminateProcess(proc)
                 val err = waitErrRef.get()
                 return if (err != null) {
                     "__ERROR__:${err.javaClass.simpleName}: ${err.message}"
@@ -97,9 +97,21 @@ class ShellUserService : IShellService.Stub() {
             readerThread.join(READER_JOIN_MS)
             "__EXIT__:${exitCodeRef.get()}\n$output"
         } catch (e: Throwable) {
+            if (e is InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
             "__ERROR__:${e.javaClass.simpleName}: ${e.message}"
         } finally {
-            runCatching { process?.destroy() }
+            process?.let { terminateProcess(it) }
+        }
+    }
+
+    private fun terminateProcess(proc: Process) {
+        runCatching { proc.destroy() }
+        runCatching {
+            if (proc.isAlive) {
+                proc.destroyForcibly()
+            }
         }
     }
 }

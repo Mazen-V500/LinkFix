@@ -208,4 +208,9 @@
     <string name="settings_view_shell_logs">शेल लॉग देखें</string>
     <string name="detail_empty_pane_title">कोई ऐप चुनें</string>
     <string name="detail_empty_pane_subtitle">समर्थित लिंक की जांच और प्रबंधन करने के लिए सूची से कोई ऐप चुनें।</string>
+    <string name="action_search">खोजें</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_open_shizuku_subtitle">Shizuku ऐप खोलें</string>
+    <string name="settings_shizuku_not_installed">इंस्टॉल नहीं है</string>
+    <string name="settings_shizuku_repo_title">Shizuku GitHub रिपॉजिटरी</string>
 </resources>

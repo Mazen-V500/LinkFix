@@ -154,8 +154,8 @@ object BackupCodec {
 
         ParsedBackup(
             schemaVersion = schemaVersion,
-            appVersion = root.optString("appVersion", ""),
-            exportedAt = root.optString("exportedAt", ""),
+            appVersion = root.optString("appVersion", "").take(64),
+            exportedAt = root.optString("exportedAt", "").take(64),
             entries = entries,
             invalidEntryCount = invalidCount
         )

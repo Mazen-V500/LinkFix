@@ -14,7 +14,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -59,12 +61,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.MenuAnchorPosition
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -84,6 +93,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -91,6 +104,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import com.linkfix.app.R
 import com.linkfix.app.model.AppLinkInfo
 import com.linkfix.app.model.DomainClaim
@@ -98,20 +112,16 @@ import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.DomainEntry
 import com.linkfix.app.ui.components.AppIcon
 import com.linkfix.app.ui.components.DomainStatusPill
-import com.linkfix.app.ui.components.ExpressiveDropdownMenu
-import com.linkfix.app.ui.components.ExpressiveMenuAnchor
-import com.linkfix.app.ui.components.ExpressiveMenuGroup
-import com.linkfix.app.ui.components.ExpressiveMenuItem
-import com.linkfix.app.ui.components.ExpressiveWavyLinearIndicator
 import com.linkfix.app.ui.components.LtrContent
-import com.linkfix.app.ui.components.MenuGroupPosition
+import com.linkfix.app.ui.components.MenuScrubAnchor
+import com.linkfix.app.ui.components.MenuScrubState
 import com.linkfix.app.ui.components.StatusPill
+import com.linkfix.app.ui.components.launchPackage
+import com.linkfix.app.ui.components.menuScrubTarget
 import com.linkfix.app.ui.components.openExternalHttpUrl
-import com.linkfix.app.ui.components.rememberExpressiveMenuScrubState
+import com.linkfix.app.ui.components.rememberMenuScrubState
 import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
-import com.linkfix.app.ui.theme.LinkFixCardShape
 import com.linkfix.app.ui.theme.WindowWidthClass
-import com.linkfix.app.ui.theme.rememberConflictColors
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -132,6 +142,7 @@ fun AppDetailScreen(
     onReVerify: () -> Unit,
     onReset: () -> Unit,
     onLaunchFailed: () -> Unit,
+    modifier: Modifier = Modifier,
     widthClass: WindowWidthClass = WindowWidthClass.COMPACT,
     isCompactHeight: Boolean = false,
     showBackButton: Boolean = true,
@@ -139,14 +150,13 @@ fun AppDetailScreen(
     showSnackbarHost: Boolean = true
 ) {
     val context = LocalContext.current
-    val conflictColors = rememberConflictColors()
     val topAppBarState = rememberTopAppBarState()
     val scrollBehavior = if (isCompactHeight) {
         TopAppBarDefaults.pinnedScrollBehavior(topAppBarState)
     } else {
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topAppBarState)
     }
-    val menuScrubState = rememberExpressiveMenuScrubState()
+    val menuScrubState = rememberMenuScrubState()
     var showResetConfirm by rememberSaveable(app.packageName) { mutableStateOf(false) }
 
     LaunchedEffect(app.packageName, isCompactHeight) {
@@ -199,7 +209,7 @@ fun AppDetailScreen(
     )
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = contentWindowInsets,
         snackbarHost = {
@@ -226,52 +236,76 @@ fun AppDetailScreen(
                     fontWeight = FontWeight.SemiBold
                 )
             }
-            val actionsContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            val actionsContent: @Composable RowScope.() -> Unit = {
                 Box {
-                    ExpressiveMenuAnchor(
+                    MenuScrubAnchor(
                         scrubState = menuScrubState,
                         icon = Icons.Rounded.MoreVert,
                         contentDescription = stringResource(R.string.action_more_options)
                     )
-                    ExpressiveDropdownMenu(
+                    DropdownMenuPopup(
                         expanded = menuScrubState.expanded,
                         onDismissRequest = { menuScrubState.dismiss() },
-                        scrubState = menuScrubState
+                        popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
+                            MenuAnchorPosition.Below
+                        ),
+                        properties = PopupProperties(
+                            focusable = menuScrubState.popupFocusable,
+                            dismissOnBackPress = menuScrubState.popupFocusable,
+                            dismissOnClickOutside = menuScrubState.popupFocusable
+                        )
                     ) {
-                        ExpressiveMenuGroup(position = MenuGroupPosition.FIRST) {
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 3)) {
                             if (canLaunchApp) {
-                                ExpressiveMenuItem(
+                                DetailMenuItem(
+                                    scrubState = menuScrubState,
+                                    itemId = "open_app",
                                     text = stringResource(R.string.action_open_app),
                                     icon = Icons.AutoMirrored.Rounded.Launch,
+                                    shape = MenuDefaults.leadingItemShape,
                                     onClick = {
                                         menuScrubState.dismiss()
-                                        if (!launchApp(context, app.packageName)) {
+                                        if (!launchPackage(context, app.packageName)) {
                                             onLaunchFailed()
                                         }
                                     }
                                 )
                             }
-                            ExpressiveMenuItem(
+                            DetailMenuItem(
+                                scrubState = menuScrubState,
+                                itemId = "app_settings",
                                 text = stringResource(R.string.action_system_app_settings),
                                 icon = Icons.Rounded.Settings,
+                                shape = if (canLaunchApp) {
+                                    MenuDefaults.middleItemShape
+                                } else {
+                                    MenuDefaults.leadingItemShape
+                                },
                                 onClick = {
                                     menuScrubState.dismiss()
                                     openAppSystemSettings(context, app.packageName)
                                 }
                             )
-                            ExpressiveMenuItem(
+                            DetailMenuItem(
+                                scrubState = menuScrubState,
+                                itemId = "default_links",
                                 text = stringResource(R.string.action_system_open_by_default),
                                 icon = Icons.Rounded.Link,
+                                shape = MenuDefaults.trailingItemShape,
                                 onClick = {
                                     menuScrubState.dismiss()
                                     openAppDefaultLinksSettings(context, app.packageName)
                                 }
                             )
                         }
-                        ExpressiveMenuGroup(position = MenuGroupPosition.MIDDLE) {
-                            ExpressiveMenuItem(
+                        Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 1, count = 3)) {
+                            DetailMenuItem(
+                                scrubState = menuScrubState,
+                                itemId = "reverify",
                                 text = stringResource(R.string.action_reverify),
                                 icon = Icons.Rounded.Refresh,
+                                shape = MenuDefaults.standaloneItemShape,
                                 enabled = !isBusy,
                                 onClick = {
                                     menuScrubState.dismiss()
@@ -279,10 +313,14 @@ fun AppDetailScreen(
                                 }
                             )
                         }
-                        ExpressiveMenuGroup(position = MenuGroupPosition.LAST) {
-                            ExpressiveMenuItem(
+                        Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 2, count = 3)) {
+                            DetailMenuItem(
+                                scrubState = menuScrubState,
+                                itemId = "reset",
                                 text = stringResource(R.string.action_reset),
                                 icon = Icons.Rounded.RestartAlt,
+                                shape = MenuDefaults.standaloneItemShape,
                                 enabled = !isBusy,
                                 isDestructive = true,
                                 onClick = {
@@ -310,7 +348,7 @@ fun AppDetailScreen(
                 MediumTopAppBar(
                     scrollBehavior = scrollBehavior,
                     windowInsets = topBarInsets,
-                    colors = TopAppBarDefaults.mediumTopAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
@@ -327,7 +365,7 @@ fun AppDetailScreen(
                 .padding(innerPadding)
         ) {
             if (isBusy) {
-                ExpressiveWavyLinearIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -413,8 +451,8 @@ fun AppDetailScreen(
                                                     R.string.badge_unverified_count,
                                                     app.unverifiedCount
                                                 ),
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                                             )
                                         }
                                         if (app.isSystemApp) {
@@ -429,7 +467,7 @@ fun AppDetailScreen(
                             }
 
                             Surface(
-                                shape = LinkFixCardShape,
+                                shape = MaterialTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -471,9 +509,8 @@ fun AppDetailScreen(
                         Card(
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
-                                containerColor = conflictColors.bannerContainer
+                                containerColor = MaterialTheme.colorScheme.errorContainer
                             ),
-                            border = BorderStroke(1.dp, conflictColors.bannerBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -481,14 +518,14 @@ fun AppDetailScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.WarningAmber,
                                         contentDescription = null,
-                                        tint = conflictColors.accent
+                                        tint = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = stringResource(R.string.detail_conflict_title),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
@@ -498,13 +535,17 @@ fun AppDetailScreen(
                                 Text(
                                     text = stringResource(R.string.detail_conflict_body, names),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = onResolveConflicts,
                                     enabled = !isBusy,
                                     shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 46.dp)
@@ -633,7 +674,7 @@ fun AppDetailScreen(
                 if (app.domains.isEmpty()) {
                     item(key = "domains_empty") {
                         Surface(
-                            shape = LinkFixCardShape,
+                            shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -674,6 +715,64 @@ fun AppDetailScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DetailMenuItem(
+    scrubState: MenuScrubState,
+    itemId: String,
+    text: String,
+    icon: ImageVector,
+    shape: Shape,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    isDestructive: Boolean = false
+) {
+    val isHovered = enabled && scrubState.isHovered(itemId)
+    val highlightColor by animateColorAsState(
+        targetValue = if (isHovered) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "detail_menu_hover"
+    )
+    val colors = when {
+        isHovered -> MenuDefaults.itemColors(
+            textColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+        isDestructive -> MenuDefaults.itemColors(
+            textColor = MaterialTheme.colorScheme.error,
+            leadingIconColor = MaterialTheme.colorScheme.error
+        )
+        else -> MenuDefaults.itemColors()
+    }
+    DropdownMenuItem(
+        text = { Text(text = text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        onClick = onClick,
+        shape = shape,
+        enabled = enabled,
+        colors = colors,
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(MenuDefaults.LeadingIconSize)
+            )
+        },
+        modifier = Modifier
+            .menuScrubTarget(
+                scrubState = scrubState,
+                itemId = itemId,
+                enabled = enabled,
+                onClick = onClick
+            )
+            .clip(shape)
+            .background(highlightColor)
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DomainRowCard(
@@ -686,9 +785,8 @@ private fun DomainRowCard(
     onToggle: (Boolean) -> Unit,
     onOpenDomain: () -> Unit
 ) {
-    val conflictColors = rememberConflictColors()
     Surface(
-        shape = LinkFixCardShape,
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
@@ -722,10 +820,9 @@ private fun DomainRowCard(
                     if (isContested) {
                         StatusPill(
                             text = stringResource(R.string.badge_conflict_single),
-                            containerColor = conflictColors.pillContainer,
-                            contentColor = conflictColors.onPill,
-                            showWarning = true,
-                            border = BorderStroke(1.dp, conflictColors.pillBorder)
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            showWarning = true
                         )
                     }
                     if (sharedAppCount >= 2) {
@@ -761,15 +858,6 @@ private fun DomainRowCard(
             )
         }
     }
-}
-
-private fun launchApp(context: Context, packageName: String): Boolean {
-    return runCatching {
-        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        true
-    }.getOrDefault(false)
 }
 
 private fun openAppSystemSettings(context: Context, packageName: String) {

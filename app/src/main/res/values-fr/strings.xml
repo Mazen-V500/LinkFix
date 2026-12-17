@@ -208,4 +208,9 @@
     <string name="settings_view_shell_logs">Voir le journal des commandes</string>
     <string name="detail_empty_pane_title">Sélectionner une application</string>
     <string name="detail_empty_pane_subtitle">Choisissez une application dans la liste pour inspecter et gérer ses liens pris en charge.</string>
+    <string name="action_search">Rechercher</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_open_shizuku_subtitle">Ouvrir l\'application Shizuku</string>
+    <string name="settings_shizuku_not_installed">Non installée</string>
+    <string name="settings_shizuku_repo_title">Dépôt GitHub de Shizuku</string>
 </resources>

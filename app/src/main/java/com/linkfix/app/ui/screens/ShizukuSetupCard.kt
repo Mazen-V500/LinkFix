@@ -39,6 +39,8 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -61,12 +63,11 @@ import androidx.compose.ui.unit.dp
 import com.linkfix.app.R
 import com.linkfix.app.shizuku.ShizukuManager
 import com.linkfix.app.shizuku.ShizukuStatus
-import com.linkfix.app.ui.components.ExpressiveContainedLoadingIndicator
 import com.linkfix.app.ui.components.LinkFixBrandMark
+import com.linkfix.app.ui.components.launchPackage
 import com.linkfix.app.ui.components.openExternalHttpUrl
-import com.linkfix.app.ui.theme.rememberConflictColors
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShizukuSetupScreen(
     status: ShizukuStatus,
@@ -75,12 +76,13 @@ fun ShizukuSetupScreen(
     onRecheck: () -> Unit,
     onOpenTestLink: () -> Unit,
     onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
     isCompactHeight: Boolean = false
 ) {
     val context = LocalContext.current
-    val conflictColors = rememberConflictColors()
 
     Scaffold(
+        modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -135,7 +137,7 @@ fun ShizukuSetupScreen(
                 ) {
                     when (status) {
                         ShizukuStatus.Checking, ShizukuStatus.Connecting -> {
-                            ExpressiveContainedLoadingIndicator()
+                            ContainedLoadingIndicator()
                             Spacer(Modifier.height(18.dp))
                             Text(
                                 text = stringResource(
@@ -212,8 +214,8 @@ fun ShizukuSetupScreen(
                         ShizukuStatus.NotRunning -> {
                             StatusIconBadge(
                                 icon = Icons.Rounded.WarningAmber,
-                                containerColor = conflictColors.pillContainer,
-                                contentColor = conflictColors.accent
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                             )
                             Spacer(Modifier.height(16.dp))
                             Text(
@@ -232,11 +234,7 @@ fun ShizukuSetupScreen(
                             Spacer(Modifier.height(22.dp))
                             Button(
                                 onClick = {
-                                    runCatching {
-                                        context.packageManager
-                                            .getLaunchIntentForPackage(ShizukuManager.SHIZUKU_PACKAGE)
-                                            ?.let { context.startActivity(it) }
-                                    }
+                                    launchPackage(context, ShizukuManager.SHIZUKU_PACKAGE)
                                 },
                                 shape = CircleShape,
                                 modifier = Modifier

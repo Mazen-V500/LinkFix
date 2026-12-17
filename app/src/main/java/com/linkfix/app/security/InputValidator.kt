@@ -191,7 +191,7 @@ object InputValidator {
 
             // pm resolve-activity --brief --user <uid> -a VIEW -c BROWSABLE -d <url>
             args.size == 11 &&
-                (args[1] == "resolve-activity" || args[1] == "query-intent-activities") &&
+                args[1] == "resolve-activity" &&
                 args[2] == "--brief" &&
                 args[3] == "--user" &&
                 isValidUserId(args[4]) &&

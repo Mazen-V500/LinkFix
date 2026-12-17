@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -50,23 +49,28 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -74,18 +78,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.linkfix.app.R
 import com.linkfix.app.model.BackupImportSummary
 import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.LinkTestResult
 import com.linkfix.app.security.InputValidator
 import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
-import com.linkfix.app.ui.theme.LinkFixCardShape
 
 const val LINKFIX_REPO_URL = "https://github.com/Mazen-V500/LinkFix"
 const val LINKFIX_RELEASES_URL = "https://github.com/Mazen-V500/LinkFix/releases"
 const val LINKFIX_LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
+const val SHIZUKU_REPO_URL = "https://github.com/RikkaApps/Shizuku"
 
 internal val NEUTRAL_EXAMPLE_URLS = listOf(
     "https://github.com/…",
@@ -108,6 +111,15 @@ fun readClipboardText(context: Context): String? {
         val item = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
         item?.coerceToText(context)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
     }.getOrNull()
+}
+
+fun launchPackage(context: Context, packageName: String): Boolean {
+    return runCatching {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
 }
 
 fun openExternalHttpUrl(context: Context, rawUrl: String): Boolean {
@@ -134,7 +146,10 @@ fun DomainAppsSheet(
     onAssignDomain: (targetPackage: String, targetLabel: String, domain: String, competingPackages: List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     val isWildcard = domain.startsWith("*")
     val activeClaims = claims.filter { it.isHandlingDomain }
     val preferredClaim = preferredPackageName?.let { pkg -> claims.firstOrNull { it.packageName == pkg } }
@@ -156,7 +171,7 @@ fun DomainAppsSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (isBusy) {
-                ExpressiveWavyLinearIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             Row(
@@ -215,8 +230,8 @@ fun DomainAppsSheet(
                     }
                 } else if (isSoleHandler) {
                     Surface(
-                        shape = LinkFixCardShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -256,7 +271,7 @@ fun DomainAppsSheet(
                         !isWildcard &&
                         (!claim.isHandlingDomain || activeClaims.size > 1)
                     Surface(
-                        shape = LinkFixCardShape,
+                        shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -337,7 +352,7 @@ fun DomainAppsSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TestLinkBottomSheet(
     input: String,
@@ -351,7 +366,10 @@ fun TestLinkBottomSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     val exampleUrl = remember { NEUTRAL_EXAMPLE_URLS.random() }
 
     ModalBottomSheet(
@@ -391,7 +409,7 @@ fun TestLinkBottomSheet(
                     singleLine = true,
                     isError = error != null,
                     supportingText = error?.let { msg -> { Text(msg) } },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Go,
@@ -434,8 +452,8 @@ fun TestLinkBottomSheet(
                     .height(48.dp)
             ) {
                 if (isLoading) {
-                    ExpressiveLoadingIndicator(
-                        size = 20.dp,
+                    LoadingIndicator(
+                        modifier = Modifier.size(24.dp),
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
@@ -473,7 +491,7 @@ fun TestLinkBottomSheet(
                     }
 
                     Card(
-                        shape = LinkFixCardShape,
+                        shape = MaterialTheme.shapes.medium,
                         colors = cardColors,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -596,7 +614,7 @@ fun TestLinkBottomSheet(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             res.handlers.forEach { handler ->
                                 Surface(
-                                    shape = LinkFixCardShape,
+                                    shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -741,7 +759,8 @@ fun ShellLogsDialog(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val maxBoxHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).dp.coerceIn(140.dp, 360.dp)
+    val windowHeightDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val maxBoxHeight = (windowHeightDp * 0.45f).coerceIn(140.dp, 360.dp)
     val allLogs = if (logs.isEmpty()) {
         stringResource(R.string.logs_empty)
     } else {
@@ -756,7 +775,7 @@ fun ShellLogsDialog(
         title = { Text(stringResource(R.string.logs_title)) },
         text = {
             Surface(
-                shape = LinkFixCardShape,
+                shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -770,9 +789,8 @@ fun ShellLogsDialog(
                     LtrContent {
                         Text(
                             text = allLogs,
+                            style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -805,7 +823,8 @@ fun CrashReportDialog(
     onCopyAndDismiss: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val maxBoxHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).dp.coerceIn(140.dp, 320.dp)
+    val windowHeightDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val maxBoxHeight = (windowHeightDp * 0.45f).coerceIn(140.dp, 320.dp)
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier
@@ -814,7 +833,7 @@ fun CrashReportDialog(
         title = { Text(stringResource(R.string.crash_report_title)) },
         text = {
             Surface(
-                shape = LinkFixCardShape,
+                shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -828,9 +847,8 @@ fun CrashReportDialog(
                     LtrContent {
                         Text(
                             text = trace,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace
                         )
                     }
                 }

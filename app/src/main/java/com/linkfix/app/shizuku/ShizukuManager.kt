@@ -14,8 +14,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.DeadObjectException
 import android.os.IBinder
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import com.linkfix.app.BuildConfig
 import com.linkfix.app.IShellService
 import com.linkfix.app.R
@@ -25,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
@@ -75,8 +78,8 @@ class ShizukuManager(
         private const val MAX_STREAM_CHARS = 6_000_000
     }
 
-    private fun str(@androidx.annotation.StringRes id: Int, vararg args: Any): String {
-        val localized = androidx.core.content.ContextCompat.getContextForLanguage(context)
+    private fun str(@StringRes id: Int, vararg args: Any): String {
+        val localized = ContextCompat.getContextForLanguage(context)
         return if (args.isEmpty()) localized.getString(id) else localized.getString(id, *args)
     }
 
@@ -215,8 +218,7 @@ class ShizukuManager(
 
     fun appendLog(entry: String) {
         if (!loggingEnabled) return
-        val current = _commandLogs.value
-        _commandLogs.value = (listOf(entry) + current).take(MAX_LOG_ENTRIES)
+        _commandLogs.update { current -> (listOf(entry) + current).take(MAX_LOG_ENTRIES) }
     }
 
     fun isShizukuInstalled(): Boolean {
@@ -358,6 +360,16 @@ class ShizukuManager(
             return@withContext Result.failure(err)
         }
 
+        val granted = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (!granted) {
+            _status.value = ShizukuStatus.PermissionRequired
+            val err = SecurityException(str(R.string.shizuku_permission_title))
+            appendLog("> $displayCmd\n[error] ${err.message}")
+            return@withContext Result.failure(err)
+        }
+
         var lastError: Throwable? = null
 
         // 1. Primary path: Shizuku.newProcess with direct argv and a no-arg waitFor() thread
@@ -407,6 +419,13 @@ class ShizukuManager(
                     }
                 }
             } catch (e: Throwable) {
+                if (e is DeadObjectException) {
+                    synchronized(serviceLock) {
+                        shellService = null
+                        isBound = false
+                    }
+                    refreshStatus()
+                }
                 appendLog("> $displayCmd\n[service exception] ${e.message}")
                 Result.failure(e)
             }
@@ -495,7 +514,7 @@ class ShizukuManager(
 
             if (!exited.get()) {
                 val waitErr = waitErrorRef.get()
-                runCatching { proc.destroy() }
+                terminateProcess(proc)
                 if (waitErr != null) {
                     return Result.failure(waitErr)
                 }
@@ -516,9 +535,21 @@ class ShizukuManager(
                 )
             )
         } catch (e: Throwable) {
+            if (e is InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
             Result.failure(e.cause ?: e)
         } finally {
-            runCatching { activeProcess?.destroy() }
+            activeProcess?.let { terminateProcess(it) }
+        }
+    }
+
+    private fun terminateProcess(proc: Process) {
+        runCatching { proc.destroy() }
+        runCatching {
+            if (proc.isAlive) {
+                proc.destroyForcibly()
+            }
         }
     }
 }
