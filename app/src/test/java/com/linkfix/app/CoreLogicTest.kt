@@ -316,4 +316,122 @@ class CoreLogicTest {
         assertNotNull(AppLinksParser.parseResolveActivityOutput("priority=0\ncom.google.android.youtube/.WatchActivity\n"))
         assertNull(AppLinksParser.parseResolveActivityOutput("No activity found\n"))
     }
+
+    @Test
+    fun indexDomainClaims_groupsCaseInsensitivelyAndSortsActiveFirst() {
+        val verified = AppLinkInfo(
+            packageName = "com.google.android.youtube",
+            appLabel = "YouTube",
+            isSystemApp = true,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("Youtu.Be", "verified"))
+        )
+        val approved = AppLinkInfo(
+            packageName = "app.revanced.android.youtube",
+            appLabel = "ReVanced",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(
+                DomainEntry("youtu.be", "approved"),
+                DomainEntry("YOUTU.BE", "approved") // duplicate entry in same package ignored
+            )
+        )
+        val userEnabled = AppLinkInfo(
+            packageName = "org.newpipe.app",
+            appLabel = "NewPipe",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("youtu.be", "1024", isUserEnabled = true))
+        )
+        val linksOff = AppLinkInfo(
+            packageName = "com.grayjay.app",
+            appLabel = "Grayjay",
+            isSystemApp = false,
+            linkHandlingAllowed = false,
+            domains = listOf(DomainEntry("youtu.be", "verified"))
+        )
+        val unverified = AppLinkInfo(
+            packageName = "com.unverified.app",
+            appLabel = "UnverifiedApp",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("youtu.be", "1024"))
+        )
+        val disabled = AppLinkInfo(
+            packageName = "com.disabled.app",
+            appLabel = "DisabledApp",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("youtu.be", "denied", isUserDisabled = true))
+        )
+
+        val index = AppLinksParser.indexDomainClaims(
+            listOf(disabled, unverified, linksOff, userEnabled, approved, verified)
+        )
+        val claims = index["youtu.be"]
+        assertNotNull(claims)
+        assertEquals(6, claims!!.size)
+        assertEquals(
+            listOf(
+                "com.google.android.youtube",
+                "app.revanced.android.youtube",
+                "org.newpipe.app",
+                "com.grayjay.app",
+                "com.unverified.app",
+                "com.disabled.app"
+            ),
+            claims.map { it.packageName }
+        )
+        assertTrue(claims[0].isHandlingDomain)
+        assertFalse(claims[3].isHandlingDomain)
+    }
+
+    @Test
+    fun findMatchedSharedDomain_matchesExactUrlWwwAndSubdomain() {
+        val appA = AppLinkInfo(
+            packageName = "com.a.app",
+            appLabel = "App A",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(
+                DomainEntry("youtu.be", "verified"),
+                DomainEntry("www.youtube.com", "verified"),
+                DomainEntry("onlyone.example", "verified")
+            )
+        )
+        val appB = AppLinkInfo(
+            packageName = "com.b.app",
+            appLabel = "App B",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(
+                DomainEntry("youtu.be", "1024"),
+                DomainEntry("www.youtube.com", "1024"),
+                DomainEntry("m.youtube.com", "1024")
+            )
+        )
+        val index = AppLinksParser.indexDomainClaims(listOf(appA, appB))
+
+        assertEquals("youtu.be", AppLinksParser.findMatchedSharedDomain("youtu.be", index)?.first)
+        assertEquals("youtu.be", AppLinksParser.findMatchedSharedDomain("https://youtu.be/abc?t=5", index)?.first)
+        assertEquals("www.youtube.com", AppLinksParser.findMatchedSharedDomain("youtube.com", index)?.first)
+        assertNull(AppLinksParser.findMatchedSharedDomain("onlyone.example", index))
+        assertNull(AppLinksParser.findMatchedSharedDomain("yt", index))
+        assertNull(AppLinksParser.findMatchedSharedDomain("two words", index))
+    }
+
+    @Test
+    fun preferencesParsing_handlesUnknownAndRegionalLanguageTags() {
+        assertEquals(com.linkfix.app.data.ThemeMode.SYSTEM, com.linkfix.app.data.ThemeMode.fromStorageKey(null))
+        assertEquals(com.linkfix.app.data.ThemeMode.SYSTEM, com.linkfix.app.data.ThemeMode.fromStorageKey("invalid"))
+        assertEquals(com.linkfix.app.data.ThemeMode.LIGHT, com.linkfix.app.data.ThemeMode.fromStorageKey("LIGHT"))
+        assertEquals(com.linkfix.app.data.ThemeMode.DARK, com.linkfix.app.data.ThemeMode.fromStorageKey("dark"))
+
+        assertEquals(com.linkfix.app.data.AppLanguage.SYSTEM, com.linkfix.app.data.AppLanguage.fromLanguageTags(""))
+        assertEquals(com.linkfix.app.data.AppLanguage.SYSTEM, com.linkfix.app.data.AppLanguage.fromLanguageTags(null))
+        assertEquals(com.linkfix.app.data.AppLanguage.AR, com.linkfix.app.data.AppLanguage.fromLanguageTags("ar-SA,en-US"))
+        assertEquals(com.linkfix.app.data.AppLanguage.ZH_CN, com.linkfix.app.data.AppLanguage.fromLanguageTags("zh-Hans-CN"))
+        assertEquals(com.linkfix.app.data.AppLanguage.PT, com.linkfix.app.data.AppLanguage.fromLanguageTags("pt-BR"))
+        assertEquals(com.linkfix.app.data.AppLanguage.SYSTEM, com.linkfix.app.data.AppLanguage.fromLanguageTags("ja-JP"))
+    }
 }

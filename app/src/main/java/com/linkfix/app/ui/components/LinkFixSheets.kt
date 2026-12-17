@@ -39,10 +39,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -55,6 +53,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -74,12 +73,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.linkfix.app.BuildConfig
 import com.linkfix.app.R
 import com.linkfix.app.model.BackupImportSummary
+import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.LinkTestResult
 import com.linkfix.app.security.InputValidator
-import com.linkfix.app.ui.theme.SegmentedListShapes
+import com.linkfix.app.ui.theme.LinkFixCardShape
 
 const val LINKFIX_REPO_URL = "https://github.com/Mazen-V500/LinkFix"
 const val LINKFIX_RELEASES_URL = "https://github.com/Mazen-V500/LinkFix/releases"
@@ -110,6 +109,219 @@ fun openExternalHttpUrl(context: Context, rawUrl: String): Boolean {
         context.startActivity(intent)
         true
     }.getOrDefault(false)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DomainAppsSheet(
+    domain: String,
+    claims: List<DomainClaim>,
+    preferredPackageName: String?,
+    isBusy: Boolean,
+    canMutate: Boolean,
+    onOpenApp: (String) -> Unit,
+    onAssignDomain: (targetPackage: String, targetLabel: String, domain: String, competingPackages: List<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isWildcard = domain.startsWith("*")
+    val activeClaims = claims.filter { it.isHandlingDomain }
+    val preferredClaim = preferredPackageName?.let { pkg -> claims.firstOrNull { it.packageName == pkg } }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (isBusy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Language,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    LtrContent {
+                        Text(
+                            text = domain,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.domain_apps_subtitle, claims.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (preferredClaim != null) {
+                val isSoleHandler = preferredClaim.isHandlingDomain && activeClaims.size == 1
+                if (canMutate && !isWildcard && !isSoleHandler) {
+                    val competing = activeClaims
+                        .map { it.packageName }
+                        .filter { it != preferredClaim.packageName }
+                    Button(
+                        onClick = {
+                            onAssignDomain(
+                                preferredClaim.packageName,
+                                preferredClaim.appLabel,
+                                domain,
+                                competing
+                            )
+                        },
+                        enabled = !isBusy,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.domain_apps_make_handler, preferredClaim.appLabel),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else if (isSoleHandler) {
+                    Surface(
+                        shape = LinkFixCardShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.domain_apps_sole_handler, preferredClaim.appLabel),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isWildcard) {
+                Text(
+                    text = stringResource(R.string.domain_apps_wildcard_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                claims.forEach { claim ->
+                    val isCurrent = claim.packageName == preferredPackageName
+                    val showInlineUse = preferredPackageName == null &&
+                        canMutate &&
+                        !isWildcard &&
+                        (!claim.isHandlingDomain || activeClaims.size > 1)
+                    Surface(
+                        shape = LinkFixCardShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenApp(claim.packageName) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            AppIcon(packageName = claim.packageName, size = 40.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = claim.appLabel,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (isCurrent) {
+                                        Text(
+                                            text = stringResource(R.string.badge_current),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                LtrContent {
+                                    Text(
+                                        text = claim.packageName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                DomainStatusPill(
+                                    entry = claim.entry,
+                                    linkHandlingAllowed = claim.linkHandlingAllowed
+                                )
+                            }
+                            if (showInlineUse) {
+                                val competing = activeClaims
+                                    .map { it.packageName }
+                                    .filter { it != claim.packageName }
+                                TextButton(
+                                    onClick = {
+                                        onAssignDomain(
+                                            claim.packageName,
+                                            claim.appLabel,
+                                            domain,
+                                            competing
+                                        )
+                                    },
+                                    enabled = !isBusy
+                                ) {
+                                    Text(stringResource(R.string.action_use))
+                                }
+                            } else {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -163,7 +375,7 @@ fun TestLinkBottomSheet(
                     singleLine = true,
                     isError = error != null,
                     supportingText = error?.let { msg -> { Text(msg) } },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Go,
@@ -246,7 +458,7 @@ fun TestLinkBottomSheet(
                     }
 
                     Card(
-                        shape = MaterialTheme.shapes.large,
+                        shape = LinkFixCardShape,
                         colors = cardColors,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -366,10 +578,10 @@ fun TestLinkBottomSheet(
                             modifier = Modifier.padding(top = 4.dp)
                         )
 
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            res.handlers.forEachIndexed { index, handler ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            res.handlers.forEach { handler ->
                                 Surface(
-                                    shape = SegmentedListShapes.forIndex(index, res.handlers.size),
+                                    shape = LinkFixCardShape,
                                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -418,7 +630,7 @@ fun TestLinkBottomSheet(
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                             )
                                         }
                                     }
@@ -428,149 +640,6 @@ fun TestLinkBottomSheet(
                     }
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AboutBottomSheet(
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            LinkFixBrandMark(size = 64.dp)
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(4.dp))
-                LtrContent {
-                    StatusPill(
-                        text = stringResource(
-                            R.string.about_version_format,
-                            BuildConfig.VERSION_NAME,
-                            BuildConfig.VERSION_CODE
-                        ),
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.about_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                AboutLinkRow(
-                    shape = SegmentedListShapes.Top,
-                    icon = Icons.Rounded.NewReleases,
-                    title = stringResource(R.string.about_check_updates),
-                    subtitle = stringResource(R.string.about_releases_subtitle),
-                    onClick = { openExternalHttpUrl(context, LINKFIX_RELEASES_URL) }
-                )
-                AboutLinkRow(
-                    shape = SegmentedListShapes.Middle,
-                    icon = Icons.Rounded.Code,
-                    title = stringResource(R.string.about_github_repo),
-                    subtitle = "Mazen-V500/LinkFix",
-                    forceLtrSubtitle = true,
-                    onClick = { openExternalHttpUrl(context, LINKFIX_REPO_URL) }
-                )
-                AboutLinkRow(
-                    shape = SegmentedListShapes.Bottom,
-                    icon = Icons.Rounded.Gavel,
-                    title = stringResource(R.string.about_license_title),
-                    subtitle = stringResource(R.string.about_license_value),
-                    onClick = { openExternalHttpUrl(context, LINKFIX_LICENSE_URL) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AboutLinkRow(
-    shape: RoundedCornerShape,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    forceLtrSubtitle: Boolean = false,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                if (forceLtrSubtitle) {
-                    LtrContent {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
         }
     }
 }
@@ -662,7 +731,7 @@ fun ShellLogsDialog(
         title = { Text(stringResource(R.string.logs_title)) },
         text = {
             Surface(
-                shape = MaterialTheme.shapes.medium,
+                shape = LinkFixCardShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -716,7 +785,7 @@ fun CrashReportDialog(
         title = { Text(stringResource(R.string.crash_report_title)) },
         text = {
             Surface(
-                shape = MaterialTheme.shapes.medium,
+                shape = LinkFixCardShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier
                     .fillMaxWidth()

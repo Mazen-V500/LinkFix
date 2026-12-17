@@ -69,6 +69,19 @@ data class DomainConflict(
     val competingLabel: String
 )
 
+data class DomainClaim(
+    val domain: String,
+    val packageName: String,
+    val appLabel: String,
+    val isSystemApp: Boolean,
+    val linkHandlingAllowed: Boolean,
+    val entry: DomainEntry
+) {
+    /** True when the app allows link handling and this domain is actively claimed on it. */
+    val isHandlingDomain: Boolean
+        get() = linkHandlingAllowed && entry.isEffectivelyActive
+}
+
 enum class AppFilter(@StringRes val labelRes: Int) {
     USER_APPS(R.string.filter_my_apps),
     ALL(R.string.filter_all),

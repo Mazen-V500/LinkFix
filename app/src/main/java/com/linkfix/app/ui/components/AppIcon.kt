@@ -211,6 +211,50 @@ fun LtrContent(content: @Composable () -> Unit) {
     }
 }
 
+@Composable
+fun DomainStatusPill(
+    entry: com.linkfix.app.model.DomainEntry,
+    linkHandlingAllowed: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val label = when {
+        !linkHandlingAllowed -> androidx.compose.ui.res.stringResource(R.string.domain_state_links_off)
+        entry.verificationState == "verified" ->
+            androidx.compose.ui.res.stringResource(R.string.domain_state_verified)
+        entry.verificationState == "approved" ->
+            androidx.compose.ui.res.stringResource(R.string.domain_state_approved)
+        entry.verificationState == "system_configured" ->
+            androidx.compose.ui.res.stringResource(R.string.domain_state_system)
+        entry.isUserEnabled ->
+            androidx.compose.ui.res.stringResource(R.string.domain_state_user_enabled)
+        entry.isUserDisabled ->
+            androidx.compose.ui.res.stringResource(R.string.domain_state_user_disabled)
+        entry.verificationState.toIntOrNull()?.let { it >= 1024 } == true ->
+            androidx.compose.ui.res.stringResource(R.string.domain_state_unverified_code, entry.verificationState)
+        entry.verificationState == "none" ->
+            androidx.compose.ui.res.stringResource(R.string.domain_state_none)
+        else -> entry.verificationState
+    }
+
+    val (bg, fg) = when {
+        !linkHandlingAllowed ->
+            MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+        entry.isEffectivelyActive ->
+            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        entry.isNumericFailure ->
+            MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        else ->
+            MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    StatusPill(
+        text = label,
+        containerColor = bg,
+        contentColor = fg,
+        modifier = modifier
+    )
+}
+
 private fun Drawable.toImageBitmap(targetPx: Int): ImageBitmap {
     if (this is BitmapDrawable && bitmap != null && !bitmap.isRecycled) {
         return bitmap.asImageBitmap()

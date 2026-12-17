@@ -12,6 +12,8 @@ package com.linkfix.app.ui
 
 import android.app.Application
 import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.linkfix.app.BuildConfig
@@ -19,10 +21,14 @@ import com.linkfix.app.LinkFixApplication
 import com.linkfix.app.R
 import com.linkfix.app.data.AppLinksParser
 import com.linkfix.app.data.AppLinksRepository
+import com.linkfix.app.data.AppPreferences
 import com.linkfix.app.data.BackupCodec
+import com.linkfix.app.data.ThemeMode
+import com.linkfix.app.data.UserPreferences
 import com.linkfix.app.model.AppFilter
 import com.linkfix.app.model.AppLinkInfo
 import com.linkfix.app.model.BackupImportSummary
+import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.InstalledUserApp
 import com.linkfix.app.model.LinkTestResult
@@ -43,19 +49,22 @@ import java.util.Locale
 
 data class LinkFixUiState(
     val shizukuStatus: ShizukuStatus = ShizukuStatus.Checking,
+    val preferences: UserPreferences = UserPreferences(),
     val apps: List<AppLinkInfo> = emptyList(),
     val installedUserApps: List<InstalledUserApp> = emptyList(),
     val conflictsByPackage: Map<String, List<DomainConflict>> = emptyMap(),
+    val claimsByDomain: Map<String, List<DomainClaim>> = emptyMap(),
     val searchQuery: String = "",
     val selectedFilter: AppFilter = AppFilter.USER_APPS,
     val selectedPackageName: String? = null,
+    val showSettings: Boolean = false,
+    val inspectedDomain: String? = null,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isActionRunning: Boolean = false,
     val snackbarMessage: String? = null,
     val commandLogs: List<String> = emptyList(),
     val showLogsDialog: Boolean = false,
-    val showAboutSheet: Boolean = false,
     val showTestLinkSheet: Boolean = false,
     val testLinkInput: String = "",
     val isTestingLink: Boolean = false,
@@ -66,6 +75,9 @@ data class LinkFixUiState(
 ) {
     val selectedApp: AppLinkInfo?
         get() = selectedPackageName?.let { pkg -> apps.find { it.packageName == pkg } }
+
+    val matchedSharedDomain: Pair<String, List<DomainClaim>>?
+        get() = AppLinksParser.findMatchedSharedDomain(searchQuery, claimsByDomain)
 
     val filteredApps: List<AppLinkInfo>
         get() {
@@ -110,12 +122,22 @@ data class LinkFixUiState(
 class LinkFixViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
+    private val preferences = AppPreferences(appContext)
     private val shizukuManager = ShizukuManager(appContext)
     private val repository = AppLinksRepository(appContext, shizukuManager)
 
+    private val initialPrefs = preferences.read()
     private val internalState = MutableStateFlow(
-        LinkFixUiState(lastCrashTrace = LinkFixApplication.getLastCrash(application))
+        LinkFixUiState(
+            preferences = initialPrefs,
+            lastCrashTrace = LinkFixApplication.getLastCrash(application)
+        )
     )
+
+    private fun str(@StringRes id: Int, vararg args: Any): String {
+        val localized = ContextCompat.getContextForLanguage(appContext)
+        return if (args.isEmpty()) localized.getString(id) else localized.getString(id, *args)
+    }
 
     private val safeHandler = CoroutineExceptionHandler { _, throwable ->
         shizukuManager.appendLog("[UNCAUGHT] ${throwable.javaClass.simpleName}: ${throwable.message}")
@@ -126,7 +148,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                 isRefreshing = false,
                 isActionRunning = false,
                 isTestingLink = false,
-                snackbarMessage = appContext.getString(R.string.error_unexpected, detail)
+                snackbarMessage = str(R.string.error_unexpected, detail)
             )
         }
     }
@@ -143,7 +165,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = LinkFixUiState()
+        initialValue = internalState.value
     )
 
     init {
@@ -166,6 +188,32 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     fun requestShizukuPermission() = shizukuManager.requestPermission()
     fun recheckShizuku() = shizukuManager.refreshStatus()
 
+    fun setThemeMode(mode: ThemeMode) {
+        preferences.setThemeMode(mode)
+        internalState.update { it.copy(preferences = it.preferences.copy(themeMode = mode)) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        preferences.setDynamicColor(enabled)
+        internalState.update { it.copy(preferences = it.preferences.copy(dynamicColor = enabled)) }
+    }
+
+    fun openSettings() {
+        internalState.update { it.copy(showSettings = true) }
+    }
+
+    fun closeSettings() {
+        internalState.update { it.copy(showSettings = false) }
+    }
+
+    fun openDomainSheet(domain: String) {
+        internalState.update { it.copy(inspectedDomain = domain.lowercase(Locale.ROOT)) }
+    }
+
+    fun closeDomainSheet() {
+        internalState.update { it.copy(inspectedDomain = null) }
+    }
+
     fun dismissCrashReport() {
         LinkFixApplication.clearLastCrash(appContext)
         internalState.update { it.copy(lastCrashTrace = null) }
@@ -173,10 +221,6 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
 
     fun setShowLogsDialog(show: Boolean) {
         internalState.update { it.copy(showLogsDialog = show) }
-    }
-
-    fun setShowAboutSheet(show: Boolean) {
-        internalState.update { it.copy(showAboutSheet = show) }
     }
 
     fun openTestLinkSheet(initialUrl: String = "") {
@@ -207,7 +251,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
             internalState.update {
                 it.copy(
                     testLinkResult = null,
-                    testLinkError = appContext.getString(R.string.error_invalid_url)
+                    testLinkError = str(R.string.error_invalid_url)
                 )
             }
             return
@@ -230,7 +274,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                         it.copy(
                             isTestingLink = false,
                             testLinkResult = null,
-                            testLinkError = err.message ?: appContext.getString(R.string.error_invalid_url)
+                            testLinkError = err.message ?: str(R.string.error_invalid_url)
                         )
                     }
                 }
@@ -256,12 +300,24 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun openApp(packageName: String) {
-        internalState.update { it.copy(selectedPackageName = packageName) }
+        internalState.update {
+            it.copy(
+                selectedPackageName = packageName,
+                inspectedDomain = null,
+                showSettings = false
+            )
+        }
     }
 
     fun inspectAndOpenPackage(packageName: String) {
         viewModelScope.launch(safeHandler) {
-            internalState.update { it.copy(isActionRunning = true, showTestLinkSheet = false) }
+            internalState.update {
+                it.copy(
+                    isActionRunning = true,
+                    showTestLinkSheet = false,
+                    inspectedDomain = null
+                )
+            }
             val result = runCatching {
                 repository.inspectPackageDirectly(packageName, allowDumpsysFallback = true)
             }.getOrElse { Result.failure(it) }
@@ -271,6 +327,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                     internalState.update { state ->
                         val merged = state.apps.filterNot { it.packageName == info.packageName } + info
                         val conflicts = AppLinksParser.computeConflicts(merged)
+                        val claims = AppLinksParser.indexDomainClaims(merged)
                         val sorted = AppLinksParser.sortAppsByPriority(
                             apps = merged,
                             conflictsByPackage = conflicts,
@@ -279,7 +336,9 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                         state.copy(
                             apps = sorted,
                             conflictsByPackage = conflicts,
+                            claimsByDomain = claims,
                             selectedPackageName = info.packageName,
+                            showSettings = false,
                             isActionRunning = false
                         )
                     }
@@ -288,7 +347,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                     internalState.update {
                         it.copy(
                             isActionRunning = false,
-                            snackbarMessage = appContext.getString(
+                            snackbarMessage = str(
                                 R.string.error_inspect_package_failed,
                                 err.message ?: err.javaClass.simpleName
                             )
@@ -320,11 +379,13 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
             result
                 .onSuccess { bundle ->
                     val conflicts = AppLinksParser.computeConflicts(bundle.apps)
+                    val claims = AppLinksParser.indexDomainClaims(bundle.apps)
                     internalState.update {
                         it.copy(
                             apps = bundle.apps,
                             installedUserApps = bundle.installedUserApps,
                             conflictsByPackage = conflicts,
+                            claimsByDomain = claims,
                             isLoading = false,
                             isRefreshing = false,
                             isActionRunning = false
@@ -337,7 +398,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                             isLoading = false,
                             isRefreshing = false,
                             isActionRunning = false,
-                            snackbarMessage = appContext.getString(
+                            snackbarMessage = str(
                                 R.string.error_load_links_failed,
                                 err.message ?: err.javaClass.simpleName
                             )
@@ -358,9 +419,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                         appVersion = BuildConfig.VERSION_NAME
                     )
                     val out = appContext.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IllegalStateException(
-                            appContext.getString(R.string.error_open_file_failed)
-                        )
+                        ?: throw IllegalStateException(str(R.string.error_open_file_failed))
                     out.use { stream ->
                         stream.write(json.toByteArray(Charsets.UTF_8))
                         stream.flush()
@@ -372,7 +431,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                     internalState.update {
                         it.copy(
                             isActionRunning = false,
-                            snackbarMessage = appContext.getString(R.string.msg_export_success)
+                            snackbarMessage = str(R.string.msg_export_success)
                         )
                     }
                 }
@@ -380,7 +439,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                     internalState.update {
                         it.copy(
                             isActionRunning = false,
-                            snackbarMessage = appContext.getString(
+                            snackbarMessage = str(
                                 R.string.error_export_failed,
                                 err.message ?: err.javaClass.simpleName
                             )
@@ -396,9 +455,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
             val readResult = withContext(Dispatchers.IO) {
                 runCatching {
                     val input = appContext.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException(
-                            appContext.getString(R.string.error_open_file_failed)
-                        )
+                        ?: throw IllegalStateException(str(R.string.error_open_file_failed))
                     input.use { stream ->
                         val buffer = ByteArray(8192)
                         val baos = ByteArrayOutputStream()
@@ -408,9 +465,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                             if (read <= 0) break
                             total += read
                             if (total > BackupCodec.MAX_BACKUP_BYTES) {
-                                throw IllegalArgumentException(
-                                    appContext.getString(R.string.error_backup_too_large)
-                                )
+                                throw IllegalArgumentException(str(R.string.error_backup_too_large))
                             }
                             baos.write(buffer, 0, read)
                         }
@@ -423,7 +478,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                 internalState.update {
                     it.copy(
                         isActionRunning = false,
-                        snackbarMessage = appContext.getString(
+                        snackbarMessage = str(
                             R.string.error_import_failed,
                             err.message ?: err.javaClass.simpleName
                         )
@@ -447,7 +502,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                     internalState.update {
                         it.copy(
                             isActionRunning = false,
-                            snackbarMessage = appContext.getString(
+                            snackbarMessage = str(
                                 R.string.error_import_failed,
                                 err.message ?: err.javaClass.simpleName
                             )
@@ -459,9 +514,9 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
 
     fun toggleLinkHandling(app: AppLinkInfo, allowed: Boolean) {
         val fallback = if (allowed) {
-            appContext.getString(R.string.msg_link_handling_enabled, app.appLabel)
+            str(R.string.msg_link_handling_enabled, app.appLabel)
         } else {
-            appContext.getString(R.string.msg_link_handling_disabled, app.appLabel)
+            str(R.string.msg_link_handling_disabled, app.appLabel)
         }
         runAction(packagesToReload = listOf(app.packageName), fallbackSuccess = fallback) {
             repository.setLinkHandlingAllowed(app.packageName, allowed)
@@ -470,9 +525,9 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
 
     fun toggleSingleDomain(app: AppLinkInfo, domain: String, enabled: Boolean) {
         val fallback = if (enabled) {
-            appContext.getString(R.string.msg_domain_enabled, domain)
+            str(R.string.msg_domain_enabled, domain)
         } else {
-            appContext.getString(R.string.msg_domain_disabled, domain)
+            str(R.string.msg_domain_disabled, domain)
         }
         runAction(packagesToReload = listOf(app.packageName), fallbackSuccess = fallback) {
             if (enabled && !app.linkHandlingAllowed) {
@@ -482,10 +537,29 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun assignDomainToApp(
+        targetPackage: String,
+        targetLabel: String,
+        domain: String,
+        competingPackages: List<String>
+    ) {
+        runAction(
+            packagesToReload = listOf(targetPackage) + competingPackages,
+            fallbackSuccess = str(R.string.msg_domain_assigned, domain, targetLabel)
+        ) {
+            repository.assignDomainToApp(
+                targetPackage = targetPackage,
+                targetLabel = targetLabel,
+                domain = domain,
+                competingPackages = competingPackages
+            )
+        }
+    }
+
     fun enableAllDomains(app: AppLinkInfo) {
         runAction(
             packagesToReload = listOf(app.packageName),
-            fallbackSuccess = appContext.getString(R.string.msg_all_domains_enabled, app.appLabel)
+            fallbackSuccess = str(R.string.msg_all_domains_enabled, app.appLabel)
         ) {
             val allowRes = repository.setLinkHandlingAllowed(app.packageName, true)
             if (allowRes.isFailure) {
@@ -503,7 +577,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     fun forceApprove(app: AppLinkInfo) {
         runAction(
             packagesToReload = listOf(app.packageName),
-            fallbackSuccess = appContext.getString(R.string.msg_force_approved_app, app.appLabel)
+            fallbackSuccess = str(R.string.msg_force_approved_app, app.appLabel)
         ) {
             repository.forceApproveApp(app.packageName, app.domains.map { it.domain })
         }
@@ -514,7 +588,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         val competingPkgs = conflicts.map { it.competingPackage }.distinct()
         runAction(
             packagesToReload = listOf(app.packageName) + competingPkgs,
-            fallbackSuccess = appContext.getString(R.string.msg_conflicts_resolved, app.appLabel)
+            fallbackSuccess = str(R.string.msg_conflicts_resolved, app.appLabel)
         ) {
             repository.resolveConflictsAndApprove(
                 targetPackage = app.packageName,
@@ -527,7 +601,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     fun resetLinks(app: AppLinkInfo) {
         runAction(
             packagesToReload = listOf(app.packageName),
-            fallbackSuccess = appContext.getString(R.string.msg_reset_app, app.appLabel)
+            fallbackSuccess = str(R.string.msg_reset_app, app.appLabel)
         ) {
             repository.resetAppLinks(app.packageName)
         }
@@ -536,7 +610,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     fun reVerifyLinks(app: AppLinkInfo) {
         runAction(
             packagesToReload = listOf(app.packageName),
-            fallbackSuccess = appContext.getString(R.string.msg_reverify_sent)
+            fallbackSuccess = str(R.string.msg_reverify_sent)
         ) {
             repository.reVerifyAppLinks(app.packageName)
         }
@@ -577,9 +651,12 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                                 prioritizeUserApps = true
                             )
                         }
+                        val conflicts = AppLinksParser.computeConflicts(updatedApps)
+                        val claims = AppLinksParser.indexDomainClaims(updatedApps)
                         state.copy(
                             apps = updatedApps,
-                            conflictsByPackage = AppLinksParser.computeConflicts(updatedApps),
+                            conflictsByPackage = conflicts,
+                            claimsByDomain = claims,
                             isActionRunning = false,
                             snackbarMessage = msg
                         )
@@ -589,7 +666,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                     internalState.update {
                         it.copy(
                             isActionRunning = false,
-                            snackbarMessage = appContext.getString(
+                            snackbarMessage = str(
                                 R.string.error_action_failed,
                                 err.message ?: err.javaClass.simpleName
                             )

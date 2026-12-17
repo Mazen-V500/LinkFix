@@ -7,23 +7,20 @@
     <string name="app_tagline">Управляйте и восстанавливайте ссылки приложений Android без root через Shizuku.</string>
 
     <!-- Common actions -->
-    <string name="action_about">О приложении</string>
-    <string name="action_about_updates">О приложении и обновления</string>
     <string name="action_back">Назад</string>
     <string name="action_cancel">Отмена</string>
     <string name="action_clear">Очистить</string>
     <string name="action_close">Закрыть</string>
     <string name="action_enable_all">Включить все</string>
-    <string name="action_export_backup">Экспорт резервной копии (JSON)</string>
+    <string name="action_export_backup">Экспорт настроек ссылок (JSON)</string>
     <string name="action_force_approve">Одобрить принудительно</string>
-    <string name="action_import_backup">Импорт резервной копии (JSON)</string>
+    <string name="action_import_backup">Импорт настроек ссылок (JSON)</string>
     <string name="action_inspect_package">Проверить пакет: %1$s</string>
     <string name="action_more_options">Ещё</string>
     <string name="action_ok">ОК</string>
     <string name="action_open_app">Открыть приложение</string>
     <string name="action_paste">Вставить</string>
     <string name="action_recheck">Проверить снова</string>
-    <string name="action_refresh">Обновить</string>
     <string name="action_refresh_status">Обновить статус</string>
     <string name="action_reset">Сбросить</string>
     <string name="action_resolve_conflicts">Отключить конфликтующие и одобрить это</string>
@@ -39,10 +36,10 @@
     <!-- Filters & main list -->
     <string name="filter_my_apps">Мои приложения</string>
     <string name="filter_all">Все</string>
-    <string name="filter_unverified">Не подтверждены (1024)</string>
+    <string name="filter_unverified">Не подтверждены</string>
     <string name="filter_conflicts">Конфликты</string>
     <string name="filter_with_count">%1$s (%2$d)</string>
-    <string name="main_subtitle_apps_count">Приложений со ссылками: %1$d</string>
+    <string name="main_subtitle_apps_count">%1$d прил.</string>
     <string name="main_subtitle_with_conflicts">%1$d прил. · %2$d конфл.</string>
     <string name="search_placeholder">Поиск по названию, пакету или домену…</string>
     <string name="loading_app_links">Чтение системной базы ссылок…</string>
@@ -54,7 +51,6 @@
     <string name="badge_active_ratio">Активно (%1$d/%2$d)</string>
     <string name="badge_disabled">Отключено</string>
     <string name="badge_unverified_count">Не подтверждено: %1$d</string>
-    <string name="badge_conflict_count">Конфликт (%1$d)</string>
     <string name="badge_conflict_single">Конфликт</string>
     <string name="badge_default">По умолчанию</string>
     <string name="badge_system">Системное</string>
@@ -66,7 +62,6 @@
     <string name="detail_conflict_body">Следующие приложения сейчас перехватывают часть тех же доменов: %1$s. Android разрешает открывать одну ссылку только одному приложению.</string>
     <string name="detail_supported_domains">Поддерживаемые домены (%1$d)</string>
     <string name="detail_no_domains">Для этого пакета не найдено веб-доменов.</string>
-    <string name="detail_maintenance_section">Инструменты и настройки системы</string>
     <string name="reset_confirm_title">Сбросить ссылки приложения?</string>
     <string name="reset_confirm_body">Проверка ссылок и выбранные домены для %1$s будут сброшены к настройкам Android по умолчанию.</string>
 
@@ -114,7 +109,6 @@
 
     <!-- About sheet -->
     <string name="about_version_format">v%1$s (%2$d)</string>
-    <string name="about_description">Менеджер ссылок приложений с открытым исходным кодом для Android. Восстанавливает управление ссылками на ограниченных оболочках и модифицированных приложениях через Shizuku.</string>
     <string name="about_check_updates">Проверить обновления</string>
     <string name="about_releases_subtitle">Открыть релизы GitHub</string>
     <string name="about_github_repo">Репозиторий GitHub</string>
@@ -175,4 +169,39 @@
     <string name="error_shizuku_stopped">Shizuku остановлен; перезапустите его в приложении Shizuku</string>
     <string name="error_shizuku_process_create">Не удалось создать процесс Shizuku</string>
     <string name="error_shizuku_exec_failed">Не удалось выполнить команду через Shizuku; убедитесь, что он запущен и авторизован</string>
+
+    <!-- Settings & same-domain lookup -->
+    <string name="about_credit">Создано в формате Vibe Coding с помощью Gemini Neon</string>
+    <string name="action_compare">Сравнить</string>
+    <string name="action_use">Выбрать</string>
+    <string name="badge_current">Текущее</string>
+    <string name="badge_shared_count">Общий (%1$d)</string>
+    <string name="badge_unverified_single">Не подтверждено</string>
+    <string name="domain_apps_make_handler">Открывать этот домен в %1$s</string>
+    <string name="domain_apps_sole_handler">Сейчас этот домен открывает %1$s</string>
+    <string name="domain_apps_subtitle">Зарегистрировано приложений: %1$d</string>
+    <string name="domain_apps_wildcard_note">Домены с подстановочным знаком (*) нельзя назначить отдельно.</string>
+    <string name="domain_state_links_off">Ссылки выкл.</string>
+    <string name="error_invalid_domain">Недопустимый или неподдерживаемый домен: %1$s</string>
+    <string name="language_system">Как в системе</string>
+    <string name="msg_domain_assigned">Домен %1$s назначен для %2$s</string>
+    <string name="search_domain_compare_title">%1$d прил. используют %2$s</string>
+    <string name="settings_dynamic_color_subtitle">Использовать цвета обоев (Material You)</string>
+    <string name="settings_dynamic_color_title">Динамические цвета</string>
+    <string name="settings_export_subtitle">Сохранить настройки ссылок и доменов в файл</string>
+    <string name="settings_import_subtitle">Восстановить настройки ссылок для установленных приложений</string>
+    <string name="settings_language_title">Язык приложения</string>
+    <string name="settings_logs_count">Записей в журнале: %1$d</string>
+    <string name="settings_logs_subtitle">Просмотр выполненных системных команд</string>
+    <string name="settings_requires_shizuku">Сначала подключите Shizuku</string>
+    <string name="settings_section_about">О приложении и обновления</string>
+    <string name="settings_section_appearance">Оформление</string>
+    <string name="settings_section_backup">Резервное копирование</string>
+    <string name="settings_section_diagnostics">Диагностика</string>
+    <string name="settings_section_language">Язык</string>
+    <string name="settings_theme_title">Тема</string>
+    <string name="settings_title">Настройки</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_system">Как в системе</string>
 </resources>

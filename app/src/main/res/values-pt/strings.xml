@@ -7,23 +7,20 @@
     <string name="app_tagline">Gerencie e corrija links de aplicativos no Android sem root via Shizuku.</string>
 
     <!-- Common actions -->
-    <string name="action_about">Sobre</string>
-    <string name="action_about_updates">Sobre e atualizações</string>
     <string name="action_back">Voltar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_clear">Limpar</string>
     <string name="action_close">Fechar</string>
     <string name="action_enable_all">Ativar todos</string>
-    <string name="action_export_backup">Exportar backup (JSON)</string>
+    <string name="action_export_backup">Exportar configurações de links (JSON)</string>
     <string name="action_force_approve">Forçar aprovação</string>
-    <string name="action_import_backup">Importar backup (JSON)</string>
+    <string name="action_import_backup">Importar configurações de links (JSON)</string>
     <string name="action_inspect_package">Inspecionar pacote: %1$s</string>
     <string name="action_more_options">Mais opções</string>
     <string name="action_ok">OK</string>
     <string name="action_open_app">Abrir app</string>
     <string name="action_paste">Colar</string>
     <string name="action_recheck">Verificar novamente</string>
-    <string name="action_refresh">Atualizar</string>
     <string name="action_refresh_status">Atualizar status</string>
     <string name="action_reset">Redefinir</string>
     <string name="action_resolve_conflicts">Desativar conflitantes e aprovar este app</string>
@@ -39,10 +36,10 @@
     <!-- Filters & main list -->
     <string name="filter_my_apps">Meus apps</string>
     <string name="filter_all">Todos</string>
-    <string name="filter_unverified">Não verificados (1024)</string>
+    <string name="filter_unverified">Não verificados</string>
     <string name="filter_conflicts">Conflitos</string>
     <string name="filter_with_count">%1$s (%2$d)</string>
-    <string name="main_subtitle_apps_count">%1$d apps com links</string>
+    <string name="main_subtitle_apps_count">%1$d apps</string>
     <string name="main_subtitle_with_conflicts">%1$d apps · %2$d conflitos</string>
     <string name="search_placeholder">Pesquisar por nome, pacote ou domínio…</string>
     <string name="loading_app_links">Lendo banco de dados de links do sistema…</string>
@@ -54,7 +51,6 @@
     <string name="badge_active_ratio">Ativo (%1$d/%2$d)</string>
     <string name="badge_disabled">Desativado</string>
     <string name="badge_unverified_count">Não verificados: %1$d</string>
-    <string name="badge_conflict_count">Conflito (%1$d)</string>
     <string name="badge_conflict_single">Conflito</string>
     <string name="badge_default">Padrão</string>
     <string name="badge_system">Sistema</string>
@@ -66,7 +62,6 @@
     <string name="detail_conflict_body">Os seguintes apps reivindicam atualmente alguns dos mesmos domínios: %1$s. O Android permite que apenas um app abra o mesmo link por vez.</string>
     <string name="detail_supported_domains">Domínios compatíveis (%1$d)</string>
     <string name="detail_no_domains">Nenhum domínio web foi informado para este pacote.</string>
-    <string name="detail_maintenance_section">Ferramentas e configurações do sistema</string>
     <string name="reset_confirm_title">Redefinir links do app?</string>
     <string name="reset_confirm_body">Isso redefinirá a verificação de links e as seleções de domínio de %1$s para os padrões do Android.</string>
 
@@ -114,7 +109,6 @@
 
     <!-- About sheet -->
     <string name="about_version_format">v%1$s (%2$d)</string>
-    <string name="about_description">Gerenciador de código aberto de links de apps para Android. Criado para restaurar o controle de links em interfaces OEM restritas e apps modificados via Shizuku.</string>
     <string name="about_check_updates">Verificar atualizações</string>
     <string name="about_releases_subtitle">Abrir lançamentos no GitHub</string>
     <string name="about_github_repo">Repositório no GitHub</string>
@@ -175,4 +169,39 @@
     <string name="error_shizuku_stopped">O Shizuku parou de funcionar; reinicie-o no app Shizuku</string>
     <string name="error_shizuku_process_create">Falha ao iniciar o processo do Shizuku</string>
     <string name="error_shizuku_exec_failed">Não foi possível executar o comando via Shizuku; verifique se está em execução e autorizado</string>
+
+    <!-- Settings & same-domain lookup -->
+    <string name="about_credit">Criado com Vibe Coding usando Gemini Neon</string>
+    <string name="action_compare">Comparar</string>
+    <string name="action_use">Usar</string>
+    <string name="badge_current">Atual</string>
+    <string name="badge_shared_count">Compartilhado (%1$d)</string>
+    <string name="badge_unverified_single">Não verificado</string>
+    <string name="domain_apps_make_handler">Fazer %1$s abrir este domínio</string>
+    <string name="domain_apps_sole_handler">%1$s atualmente abre este domínio</string>
+    <string name="domain_apps_subtitle">%1$d app(s) registrado(s) para este domínio</string>
+    <string name="domain_apps_wildcard_note">Domínios curinga não podem ser atribuídos individualmente.</string>
+    <string name="domain_state_links_off">Links desativados</string>
+    <string name="error_invalid_domain">Domínio inválido ou não compatível: %1$s</string>
+    <string name="language_system">Padrão do sistema</string>
+    <string name="msg_domain_assigned">%1$s atribuído a %2$s</string>
+    <string name="search_domain_compare_title">%1$d apps reivindicam %2$s</string>
+    <string name="settings_dynamic_color_subtitle">Usar cores do papel de parede (Material You)</string>
+    <string name="settings_dynamic_color_title">Cores dinâmicas</string>
+    <string name="settings_export_subtitle">Salvar estados de links e domínios em um arquivo</string>
+    <string name="settings_import_subtitle">Restaurar configurações de links para apps instalados</string>
+    <string name="settings_language_title">Idioma do app</string>
+    <string name="settings_logs_count">%1$d registros salvos</string>
+    <string name="settings_logs_subtitle">Ver comandos do sistema executados</string>
+    <string name="settings_requires_shizuku">Conecte o Shizuku primeiro para usar esta opção</string>
+    <string name="settings_section_about">Sobre e atualizações</string>
+    <string name="settings_section_appearance">Aparência</string>
+    <string name="settings_section_backup">Backup e restauração</string>
+    <string name="settings_section_diagnostics">Diagnóstico</string>
+    <string name="settings_section_language">Idioma</string>
+    <string name="settings_theme_title">Tema</string>
+    <string name="settings_title">Configurações</string>
+    <string name="theme_dark">Escuro</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_system">Padrão do sistema</string>
 </resources>

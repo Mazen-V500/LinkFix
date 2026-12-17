@@ -57,6 +57,11 @@ class AppLinksRepository(
         .coerceIn(0, 99_999)
         .toString()
 
+    private fun str(@androidx.annotation.StringRes id: Int, vararg args: Any): String {
+        val localized = androidx.core.content.ContextCompat.getContextForLanguage(context)
+        return if (args.isEmpty()) localized.getString(id) else localized.getString(id, *args)
+    }
+
     @Volatile
     private var cachedThirdPartyPackages: Set<String> = emptySet()
 
@@ -66,7 +71,7 @@ class AppLinksRepository(
             Result.success(clean)
         } else {
             Result.failure(
-                IllegalArgumentException(context.getString(R.string.error_invalid_package, pkg))
+                IllegalArgumentException(str(R.string.error_invalid_package, pkg))
             )
         }
     }
@@ -146,10 +151,10 @@ class AppLinksRepository(
 
         if (!shellRes.isSuccess && shellRes.stdout.isBlank()) {
             val detail = shellRes.combinedOutput.ifEmpty {
-                context.getString(R.string.error_exit_code, shellRes.exitCode)
+                str(R.string.error_exit_code, shellRes.exitCode)
             }
             return@withContext Result.failure(
-                RuntimeException(context.getString(R.string.error_pm_get_links_failed, detail))
+                RuntimeException(str(R.string.error_pm_get_links_failed, detail))
             )
         }
 
@@ -341,7 +346,7 @@ class AppLinksRepository(
             Result.failure(
                 RuntimeException(
                     res.combinedOutput.ifEmpty {
-                        context.getString(R.string.error_command_failed_exit, res.exitCode)
+                        str(R.string.error_command_failed_exit, res.exitCode)
                     }
                 )
             )
@@ -399,9 +404,9 @@ class AppLinksRepository(
 
         return if (okCount > 0) {
             val summary = if (failedList.isEmpty()) {
-                context.getString(R.string.msg_domains_updated, okCount)
+                str(R.string.msg_domains_updated, okCount)
             } else {
-                context.getString(
+                str(
                     R.string.msg_domains_updated_partial,
                     okCount,
                     validDomains.size,
@@ -412,7 +417,7 @@ class AppLinksRepository(
         } else {
             Result.failure(
                 RuntimeException(
-                    context.getString(
+                    str(
                         R.string.error_no_domains_updated,
                         failedList.take(2).joinToString(" | ")
                     )
@@ -440,7 +445,7 @@ class AppLinksRepository(
             return Result.failure(
                 RuntimeException(
                     allowRes.combinedOutput.ifEmpty {
-                        context.getString(R.string.error_enable_links_failed, allowRes.exitCode)
+                        str(R.string.error_enable_links_failed, allowRes.exitCode)
                     }
                 )
             )
@@ -466,7 +471,7 @@ class AppLinksRepository(
             }
         }
 
-        return Result.success(context.getString(R.string.msg_force_approved_success))
+        return Result.success(str(R.string.msg_force_approved_success))
     }
 
     suspend fun resolveConflictsAndApprove(
@@ -499,17 +504,77 @@ class AppLinksRepository(
         return forceApproveApp(target, targetDomains)
     }
 
+    /**
+     * Surgically clears a single non-wildcard domain from competing active apps
+     * and enables/approves it for [targetPackage].
+     */
+    suspend fun assignDomainToApp(
+        targetPackage: String,
+        targetLabel: String,
+        domain: String,
+        competingPackages: List<String>
+    ): Result<String> {
+        val target = checkPackage(targetPackage).getOrElse { return Result.failure(it) }
+        val cleanDomain = domain.trim()
+        if (!InputValidator.isValidDomain(cleanDomain, allowWildcard = false)) {
+            return Result.failure(
+                IllegalArgumentException(str(R.string.error_invalid_domain, domain))
+            )
+        }
+
+        for (rawConflict in competingPackages.distinct()) {
+            val conflictPkg = checkPackage(rawConflict).getOrNull() ?: continue
+            if (conflictPkg == target) continue
+
+            shizuku.runCommand(
+                arrayOf("pm", "set-app-links", "--package", conflictPkg, "0", cleanDomain)
+            )
+            shizuku.runCommand(
+                arrayOf(
+                    "pm",
+                    "set-app-links-user-selection",
+                    "--user",
+                    currentUserId,
+                    "--package",
+                    conflictPkg,
+                    "false",
+                    cleanDomain
+                )
+            )
+        }
+
+        val allowRes = setLinkHandlingAllowed(target, true)
+        if (allowRes.isFailure) return allowRes
+
+        val approveRes = shizuku.runCommand(
+            arrayOf("pm", "set-app-links", "--package", target, "2", cleanDomain)
+        )
+        val approveOk = approveRes.getOrNull()?.isSuccess == true
+        if (!approveOk) {
+            shizuku.runCommand(
+                arrayOf("pm", "set-app-links", "--package", target, "1", cleanDomain)
+            )
+        }
+
+        val selRes = setDomainsUserSelection(target, listOf(cleanDomain), true)
+        return if (selRes.isSuccess || approveOk) {
+            Result.success(str(R.string.msg_domain_assigned, cleanDomain, targetLabel))
+        } else {
+            selRes
+        }
+    }
+
     suspend fun resetAppLinks(packageName: String): Result<String> {
         val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
         val res = shizuku.runCommand(arrayOf("pm", "reset-app-links", pkg))
             .getOrElse { return Result.failure(it) }
         return if (res.isSuccess) {
-            Result.success(context.getString(R.string.msg_reset_success))
+            Result.success(str(R.string.msg_reset_success))
         } else {
             Result.failure(
                 RuntimeException(
                     res.combinedOutput.ifEmpty {
-                        context.getString(R.string.error_reset_failed, res.exitCode)
+                        str(R.string.error_reset_failed, res.exitCode)
                     }
                 )
             )
@@ -521,12 +586,12 @@ class AppLinksRepository(
         val res = shizuku.runCommand(arrayOf("pm", "verify-app-links", "--re-verify", pkg))
             .getOrElse { return Result.failure(it) }
         return if (res.isSuccess) {
-            Result.success(context.getString(R.string.msg_reverify_sent))
+            Result.success(str(R.string.msg_reverify_sent))
         } else {
             Result.failure(
                 RuntimeException(
                     res.combinedOutput.ifEmpty {
-                        context.getString(R.string.error_reverify_failed, res.exitCode)
+                        str(R.string.error_reverify_failed, res.exitCode)
                     }
                 )
             )
@@ -536,7 +601,7 @@ class AppLinksRepository(
     suspend fun testLink(rawUrl: String): Result<LinkTestResult> = withContext(Dispatchers.IO) {
         val normalized = InputValidator.normalizeAndValidateHttpUrl(rawUrl)
             ?: return@withContext Result.failure(
-                IllegalArgumentException(context.getString(R.string.error_invalid_url))
+                IllegalArgumentException(str(R.string.error_invalid_url))
             )
 
         val pm = context.packageManager
@@ -609,7 +674,7 @@ class AppLinksRepository(
             defaultPkg in SYSTEM_RESOLVER_PACKAGES -> ResolvedLinkHandler(
                 packageName = defaultPkg,
                 activityName = defaultActivity,
-                appLabel = context.getString(R.string.test_link_system_chooser),
+                appLabel = str(R.string.test_link_system_chooser),
                 isDefault = true,
                 isSystemChooser = true
             )

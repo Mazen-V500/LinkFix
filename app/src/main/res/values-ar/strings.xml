@@ -7,23 +7,20 @@
     <string name="app_tagline">إدارة وإصلاح روابط تطبيقات أندرويد بدون روت عبر Shizuku.</string>
 
     <!-- Common actions -->
-    <string name="action_about">حول التطبيق</string>
-    <string name="action_about_updates">حول التطبيق والتحديثات</string>
     <string name="action_back">رجوع</string>
     <string name="action_cancel">إلغاء</string>
     <string name="action_clear">مسح</string>
     <string name="action_close">إغلاق</string>
     <string name="action_enable_all">تفعيل الكل</string>
-    <string name="action_export_backup">تصدير نسخة احتياطية (JSON)</string>
+    <string name="action_export_backup">تصدير إعدادات الروابط (JSON)</string>
     <string name="action_force_approve">اعتماد إجباري</string>
-    <string name="action_import_backup">استيراد نسخة احتياطية (JSON)</string>
+    <string name="action_import_backup">استيراد إعدادات الروابط (JSON)</string>
     <string name="action_inspect_package">فحص الحزمة: %1$s</string>
     <string name="action_more_options">خيارات إضافية</string>
     <string name="action_ok">حسناً</string>
     <string name="action_open_app">فتح التطبيق</string>
     <string name="action_paste">لصق</string>
     <string name="action_recheck">إعادة الفحص</string>
-    <string name="action_refresh">تحديث</string>
     <string name="action_refresh_status">تحديث الحالة</string>
     <string name="action_reset">إعادة ضبط</string>
     <string name="action_resolve_conflicts">تعطيل المتعارض واعتماد هذا التطبيق</string>
@@ -39,10 +36,10 @@
     <!-- Filters & main list -->
     <string name="filter_my_apps">تطبيقاتي</string>
     <string name="filter_all">الكل</string>
-    <string name="filter_unverified">غير موثّقة (1024)</string>
+    <string name="filter_unverified">غير موثّقة</string>
     <string name="filter_conflicts">متعارضة</string>
     <string name="filter_with_count">%1$s (%2$d)</string>
-    <string name="main_subtitle_apps_count">%1$d تطبيق يدعم الروابط</string>
+    <string name="main_subtitle_apps_count">%1$d تطبيق</string>
     <string name="main_subtitle_with_conflicts">%1$d تطبيق · %2$d تعارض</string>
     <string name="search_placeholder">ابحث بالاسم أو الحزمة أو النطاق…</string>
     <string name="loading_app_links">جارٍ قراءة قاعدة بيانات الروابط من النظام…</string>
@@ -54,7 +51,6 @@
     <string name="badge_active_ratio">مفعّل (%1$d/%2$d)</string>
     <string name="badge_disabled">معطّل</string>
     <string name="badge_unverified_count">غير موثّق: %1$d</string>
-    <string name="badge_conflict_count">تعارض (%1$d)</string>
     <string name="badge_conflict_single">تعارض</string>
     <string name="badge_default">افتراضي</string>
     <string name="badge_system">نظام</string>
@@ -66,7 +62,6 @@
     <string name="detail_conflict_body">التطبيقات التالية تستحوذ حالياً على بعض نفس النطاقات: %1$s. في أندرويد لا يمكن إلا لتطبيق واحد فقط فتح نفس الرابط تلقائياً.</string>
     <string name="detail_supported_domains">النطاقات المدعومة (%1$d)</string>
     <string name="detail_no_domains">لم يُبلّغ النظام عن أي نطاقات ويب لهذه الحزمة.</string>
-    <string name="detail_maintenance_section">الأدوات وإعدادات النظام</string>
     <string name="reset_confirm_title">إعادة ضبط روابط التطبيق؟</string>
     <string name="reset_confirm_body">سيؤدي ذلك إلى إعادة ضبط حالة التحقق واختيارات النطاقات لتطبيق %1$s إلى إعدادات أندرويد الافتراضية.</string>
 
@@ -114,7 +109,6 @@
 
     <!-- About sheet -->
     <string name="about_version_format">v%1$s (%2$d)</string>
-    <string name="about_description">مدير روابط مفتوح المصدر لأندرويد، صُمم لاستعادة التحكم بالروابط في واجهات الأنظمة المقيّدة والتطبيقات المعدّلة عبر Shizuku.</string>
     <string name="about_check_updates">التحقق من التحديثات</string>
     <string name="about_releases_subtitle">فتح صفحة الإصدارات على GitHub</string>
     <string name="about_github_repo">مستودع GitHub</string>
@@ -175,4 +169,39 @@
     <string name="error_shizuku_stopped">توقفت خدمة Shizuku؛ أعد تشغيلها من تطبيق Shizuku</string>
     <string name="error_shizuku_process_create">فشل إنشاء عملية Shizuku</string>
     <string name="error_shizuku_exec_failed">تعذّر تنفيذ الأمر عبر Shizuku؛ تأكد أنه يعمل ومنحته الإذن</string>
+
+    <!-- Settings & same-domain lookup -->
+    <string name="about_credit">تم إنشاؤه عبر Vibe Coding باستخدام Gemini Neon</string>
+    <string name="action_compare">مقارنة</string>
+    <string name="action_use">اختيار</string>
+    <string name="badge_current">الحالي</string>
+    <string name="badge_shared_count">مشترك (%1$d)</string>
+    <string name="badge_unverified_single">غير موثّق</string>
+    <string name="domain_apps_make_handler">اجعل %1$s يفتح هذا النطاق</string>
+    <string name="domain_apps_sole_handler">يتولى %1$s حالياً فتح هذا النطاق</string>
+    <string name="domain_apps_subtitle">%1$d تطبيق مسجّل لهذا النطاق</string>
+    <string name="domain_apps_wildcard_note">لا يمكن تعيين النطاقات ذات البدل (*) بشكل فردي.</string>
+    <string name="domain_state_links_off">الروابط متوقفة</string>
+    <string name="error_invalid_domain">نطاق غير صالح أو غير مدعوم: %1$s</string>
+    <string name="language_system">افتراضي النظام</string>
+    <string name="msg_domain_assigned">تم تعيين %1$s لتطبيق %2$s</string>
+    <string name="search_domain_compare_title">%1$d تطبيقات تطالب بـ %2$s</string>
+    <string name="settings_dynamic_color_subtitle">استخدام ألوان الخلفية (Material You)</string>
+    <string name="settings_dynamic_color_title">الألوان الديناميكية</string>
+    <string name="settings_export_subtitle">حفظ حالات الروابط والنطاقات المحددة في ملف</string>
+    <string name="settings_import_subtitle">استعادة إعدادات الروابط للتطبيقات المثبّتة</string>
+    <string name="settings_language_title">لغة التطبيق</string>
+    <string name="settings_logs_count">%1$d سجل محفوظ</string>
+    <string name="settings_logs_subtitle">عرض أوامر النظام المنفّذة</string>
+    <string name="settings_requires_shizuku">شغّل Shizuku أولاً لاستخدام هذا الخيار</string>
+    <string name="settings_section_about">حول التطبيق والتحديثات</string>
+    <string name="settings_section_appearance">المظهر</string>
+    <string name="settings_section_backup">النسخ الاحتياطي والاستعادة</string>
+    <string name="settings_section_diagnostics">التشخيص</string>
+    <string name="settings_section_language">اللغة</string>
+    <string name="settings_theme_title">السمة</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_system">افتراضي النظام</string>
 </resources>

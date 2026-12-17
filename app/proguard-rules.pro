@@ -10,6 +10,9 @@
 -keep class com.linkfix.app.IShellService$** { *; }
 -keep class com.linkfix.app.security.InputValidator { *; }
 
+# AndroidX AppCompat per-app locale metadata service (Android 12)
+-keep class androidx.appcompat.app.AppLocalesMetadataHolderService { *; }
+
 # JSON backup codec and models
 -keep class com.linkfix.app.data.BackupCodec { *; }
 -keep class com.linkfix.app.data.ParsedBackup { *; }

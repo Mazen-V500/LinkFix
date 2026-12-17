@@ -72,6 +72,11 @@ class ShizukuManager(private val context: Context) {
         private const val MAX_STREAM_CHARS = 6_000_000
     }
 
+    private fun str(@androidx.annotation.StringRes id: Int, vararg args: Any): String {
+        val localized = androidx.core.content.ContextCompat.getContextForLanguage(context)
+        return if (args.isEmpty()) localized.getString(id) else localized.getString(id, *args)
+    }
+
     private val _status = MutableStateFlow<ShizukuStatus>(ShizukuStatus.Checking)
     val status: StateFlow<ShizukuStatus> = _status.asStateFlow()
 
@@ -326,7 +331,7 @@ class ShizukuManager(private val context: Context) {
         val displayCmd = InputValidator.formatCommandForLog(args)
 
         if (!InputValidator.isAllowedCommand(args)) {
-            val err = SecurityException(context.getString(R.string.error_command_rejected))
+            val err = SecurityException(str(R.string.error_command_rejected))
             appendLog("> $displayCmd\n[blocked] ${err.message}")
             return@withContext Result.failure(err)
         }
@@ -334,7 +339,7 @@ class ShizukuManager(private val context: Context) {
         val alive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         if (!alive) {
             _status.value = ShizukuStatus.NotRunning
-            val err = IllegalStateException(context.getString(R.string.error_shizuku_stopped))
+            val err = IllegalStateException(str(R.string.error_shizuku_stopped))
             appendLog("> $displayCmd\n[error] ${err.message}")
             return@withContext Result.failure(err)
         }
@@ -394,18 +399,18 @@ class ShizukuManager(private val context: Context) {
         }
 
         Result.failure(
-            lastError ?: IllegalStateException(context.getString(R.string.error_shizuku_exec_failed))
+            lastError ?: IllegalStateException(str(R.string.error_shizuku_exec_failed))
         )
     }
 
     private fun logResult(displayCmd: String, res: ShellResult, recordLog: Boolean) {
         if (recordLog) {
             val preview = res.combinedOutput.take(300)
-                .ifEmpty { context.getString(R.string.log_no_output) }
+                .ifEmpty { str(R.string.log_no_output) }
             appendLog("> $displayCmd\n[exit=${res.exitCode}] $preview")
         } else {
             val lineCount = res.stdout.lineSequence().count()
-            appendLog("> $displayCmd\n[exit=${res.exitCode}] ${context.getString(R.string.log_line_count, lineCount)}")
+            appendLog("> $displayCmd\n[exit=${res.exitCode}] ${str(R.string.log_line_count, lineCount)}")
         }
     }
 
@@ -418,7 +423,7 @@ class ShizukuManager(private val context: Context) {
         return try {
             val proc: Process = method.invoke(null, args, null, null) as? Process
                 ?: return Result.failure(
-                    IllegalStateException(context.getString(R.string.error_shizuku_process_create))
+                    IllegalStateException(str(R.string.error_shizuku_process_create))
                 )
             activeProcess = proc
 
@@ -480,7 +485,7 @@ class ShizukuManager(private val context: Context) {
                     return Result.failure(waitErr)
                 }
                 return Result.failure(
-                    RuntimeException(context.getString(R.string.error_command_timeout))
+                    RuntimeException(str(R.string.error_command_timeout))
                 )
             }
 

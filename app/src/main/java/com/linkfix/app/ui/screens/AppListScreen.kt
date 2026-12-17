@@ -10,14 +10,11 @@
 
 package com.linkfix.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,32 +25,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -69,15 +57,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -94,7 +76,7 @@ import com.linkfix.app.ui.components.AppIcon
 import com.linkfix.app.ui.components.LinkFixBrandMark
 import com.linkfix.app.ui.components.LtrContent
 import com.linkfix.app.ui.components.StatusPill
-import com.linkfix.app.ui.theme.SegmentedListShapes
+import com.linkfix.app.ui.theme.LinkFixCardShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,22 +87,16 @@ fun AppListScreen(
     onFilterSelect: (AppFilter) -> Unit,
     onAppClick: (String) -> Unit,
     onInspectDirectPackage: (String) -> Unit,
-    onRefresh: (Boolean) -> Unit,
+    onInspectDomain: (String) -> Unit,
+    onRefresh: () -> Unit,
     onOpenTestLink: () -> Unit,
-    onExportBackup: () -> Unit,
-    onImportBackup: () -> Unit,
-    onOpenLogs: () -> Unit,
-    onOpenAbout: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val listState = rememberLazyListState()
-    val fabExpanded by remember {
-        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 40 }
-    }
-    var menuExpanded by remember { mutableStateOf(false) }
 
     val filteredApps = state.filteredApps
     val unlistedMatches = state.matchingUnlistedUserApps
+    val matchedSharedDomain = state.matchedSharedDomain
     val trimmedQuery = state.searchQuery.trim()
     val canInspectQueryDirectly = InputValidator.isValidPackageName(trimmedQuery) &&
         state.apps.none { it.packageName == trimmedQuery }
@@ -141,9 +117,9 @@ fun AppListScreen(
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        LinkFixBrandMark(size = 36.dp)
+                        LinkFixBrandMark(size = 32.dp)
                         Column {
                             Text(
                                 text = stringResource(R.string.app_name),
@@ -171,89 +147,19 @@ fun AppListScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { onRefresh(false) },
-                        enabled = !state.isLoading && !state.isRefreshing
-                    ) {
+                    IconButton(onClick = onOpenTestLink) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(R.string.action_refresh)
+                            imageVector = Icons.Rounded.TravelExplore,
+                            contentDescription = stringResource(R.string.action_test_link)
                         )
                     }
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = stringResource(R.string.action_more_options)
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_test_link)) },
-                                leadingIcon = { Icon(Icons.Rounded.TravelExplore, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenTestLink()
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_export_backup)) },
-                                leadingIcon = { Icon(Icons.Rounded.Upload, contentDescription = null) },
-                                enabled = state.apps.isNotEmpty() && !state.isActionRunning,
-                                onClick = {
-                                    menuExpanded = false
-                                    onExportBackup()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_import_backup)) },
-                                leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) },
-                                enabled = !state.isActionRunning,
-                                onClick = {
-                                    menuExpanded = false
-                                    onImportBackup()
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_shell_logs)) },
-                                leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenLogs()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_about_updates)) },
-                                leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenAbout()
-                                }
-                            )
-                        }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.settings_title)
+                        )
                     }
                 }
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onOpenTestLink,
-                expanded = fabExpanded,
-                shape = MaterialTheme.shapes.large,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Rounded.TravelExplore,
-                        contentDescription = null
-                    )
-                },
-                text = { Text(stringResource(R.string.action_test_link)) }
             )
         }
     ) { innerPadding ->
@@ -266,7 +172,7 @@ fun AppListScreen(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            // Pill-shaped Material 3 search bar
+            // Soft pill-shaped M3 search bar (borderless)
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -280,6 +186,8 @@ fun AppListScreen(
                     placeholder = {
                         Text(
                             text = stringResource(R.string.search_placeholder),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -314,7 +222,7 @@ fun AppListScreen(
                 )
             }
 
-            // Filter chips row (default: My Apps)
+            // Calm filter chips (default: My apps)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -349,6 +257,11 @@ fun AppListScreen(
                         onClick = { onFilterSelect(filter) },
                         shape = CircleShape,
                         colors = chipColors,
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                        ),
                         leadingIcon = if (selected) {
                             {
                                 Icon(
@@ -367,7 +280,7 @@ fun AppListScreen(
                                     stringResource(filter.labelRes),
                                     count
                                 ),
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             )
                         }
                     )
@@ -384,7 +297,7 @@ fun AppListScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.padding(24.dp)
                     ) {
-                        CircularProgressIndicator(strokeWidth = 3.5.dp)
+                        CircularProgressIndicator(strokeWidth = 3.dp)
                         Text(
                             text = stringResource(R.string.loading_app_links),
                             style = MaterialTheme.typography.bodyMedium,
@@ -396,77 +309,101 @@ fun AppListScreen(
             } else {
                 PullToRefreshBox(
                     isRefreshing = state.isRefreshing,
-                    onRefresh = { onRefresh(true) },
+                    onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize()
                 ) {
                     if (filteredApps.isEmpty() && unlistedMatches.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(32.dp),
-                            contentAlignment = Alignment.Center
+                        LazyColumn(
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Link,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(44.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                                )
-                                Text(
-                                    text = stringResource(R.string.empty_matching_apps),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                                if (state.selectedFilter == AppFilter.USER_APPS &&
-                                    state.searchQuery.isBlank() &&
-                                    state.apps.isNotEmpty()
-                                ) {
-                                    FilledTonalButton(
-                                        onClick = { onFilterSelect(AppFilter.ALL) },
-                                        shape = CircleShape
-                                    ) {
-                                        Text(stringResource(R.string.action_show_all_apps))
-                                    }
+                            if (matchedSharedDomain != null) {
+                                item(key = "empty_shared_domain_banner") {
+                                    SharedDomainCompareBanner(
+                                        domain = matchedSharedDomain.first,
+                                        appCount = matchedSharedDomain.second.size,
+                                        onClick = { onInspectDomain(matchedSharedDomain.first) }
+                                    )
                                 }
-                                if (canInspectQueryDirectly) {
-                                    FilledTonalButton(
-                                        onClick = { onInspectDirectPackage(trimmedQuery) },
-                                        enabled = !state.isActionRunning,
-                                        shape = CircleShape
+                            }
+                            item(key = "empty_state") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillParentMaxWidth()
+                                        .fillParentMaxHeight(if (matchedSharedDomain != null) 0.82f else 1f)
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Text(stringResource(R.string.action_inspect_package, trimmedQuery))
+                                        Icon(
+                                            imageVector = Icons.Rounded.Link,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(40.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.empty_matching_apps),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        if (state.selectedFilter == AppFilter.USER_APPS &&
+                                            state.searchQuery.isBlank() &&
+                                            state.apps.isNotEmpty()
+                                        ) {
+                                            FilledTonalButton(
+                                                onClick = { onFilterSelect(AppFilter.ALL) },
+                                                shape = CircleShape
+                                            ) {
+                                                Text(stringResource(R.string.action_show_all_apps))
+                                            }
+                                        }
+                                        if (canInspectQueryDirectly) {
+                                            FilledTonalButton(
+                                                onClick = { onInspectDirectPackage(trimmedQuery) },
+                                                enabled = !state.isActionRunning,
+                                                shape = CircleShape
+                                            ) {
+                                                Text(stringResource(R.string.action_inspect_package, trimmedQuery))
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     } else {
                         LazyColumn(
-                            state = listState,
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
-                                top = 8.dp,
-                                bottom = 96.dp
+                                top = 10.dp,
+                                bottom = 24.dp
                             ),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            itemsIndexed(
+                            if (matchedSharedDomain != null) {
+                                item(key = "shared_domain_banner") {
+                                    SharedDomainCompareBanner(
+                                        domain = matchedSharedDomain.first,
+                                        appCount = matchedSharedDomain.second.size,
+                                        onClick = { onInspectDomain(matchedSharedDomain.first) }
+                                    )
+                                }
+                            }
+
+                            items(
                                 items = filteredApps,
-                                key = { _, item -> item.packageName }
-                            ) { index, app ->
+                                key = { it.packageName }
+                            ) { app ->
                                 val conflictCount = state.conflictsByPackage[app.packageName]
                                     ?.map { it.competingPackage }?.distinct()?.size ?: 0
                                 AppLinkCard(
                                     app = app,
-                                    conflictAppCount = conflictCount,
-                                    showSystemBadge = state.selectedFilter == AppFilter.ALL && app.isSystemApp,
-                                    shape = SegmentedListShapes.forIndex(index, filteredApps.size),
+                                    hasConflict = conflictCount > 0,
                                     onClick = { onAppClick(app.packageName) },
                                     modifier = Modifier.animateItem()
                                 )
@@ -476,22 +413,17 @@ fun AppListScreen(
                                 item(key = "header_unlisted") {
                                     Text(
                                         text = stringResource(R.string.section_direct_inspect),
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(
-                                            start = 6.dp,
-                                            top = 18.dp,
-                                            bottom = 8.dp
-                                        )
+                                        modifier = Modifier.padding(start = 4.dp, top = 8.dp)
                                     )
                                 }
-                                itemsIndexed(
+                                items(
                                     items = unlistedMatches,
-                                    key = { _, item -> "direct_${item.packageName}" }
-                                ) { index, installed ->
+                                    key = { "direct_${it.packageName}" }
+                                ) { installed ->
                                     DirectInspectRow(
                                         app = installed,
-                                        shape = SegmentedListShapes.forIndex(index, unlistedMatches.size),
                                         enabled = !state.isActionRunning,
                                         onClick = { onInspectDirectPackage(installed.packageName) }
                                     )
@@ -501,7 +433,7 @@ fun AppListScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 16.dp),
+                                            .padding(top = 6.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         FilledTonalButton(
@@ -522,27 +454,66 @@ fun AppListScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SharedDomainCompareBanner(
+    domain: String,
+    appCount: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = LinkFixCardShape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Layers,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.search_domain_compare_title, appCount, domain),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = stringResource(R.string.action_compare),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
 @Composable
 private fun AppLinkCard(
     app: AppLinkInfo,
-    conflictAppCount: Int,
-    showSystemBadge: Boolean,
-    shape: Shape,
+    hasConflict: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val hasConflict = conflictAppCount > 0
-    val border = if (hasConflict) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f))
-    } else {
-        null
-    }
-
     Surface(
-        shape = shape,
+        shape = LinkFixCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = border,
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -550,10 +521,10 @@ private fun AppLinkCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AppIcon(packageName = app.packageName, size = 46.dp)
+            AppIcon(packageName = app.packageName, size = 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -562,6 +533,7 @@ private fun AppLinkCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.height(1.dp))
                 LtrContent {
                     Text(
                         text = app.packageName,
@@ -571,64 +543,49 @@ private fun AppLinkCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.height(7.dp))
-                FlowRow(
+                Spacer(Modifier.height(8.dp))
+                // At most 2 subtle pills: ratio/disabled + optional single status indicator
+                Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StatusPill(
-                        text = if (app.linkHandlingAllowed) {
-                            stringResource(
-                                R.string.badge_active_ratio,
-                                app.activeDomainCount,
-                                app.domains.size
+                    if (app.linkHandlingAllowed) {
+                        LtrContent {
+                            StatusPill(
+                                text = "${app.activeDomainCount}/${app.domains.size}",
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        } else {
-                            stringResource(R.string.badge_disabled)
-                        },
-                        containerColor = if (app.linkHandlingAllowed) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        contentColor = if (app.linkHandlingAllowed) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
                         }
-                    )
-
-                    if (app.unverifiedCount > 0) {
+                    } else {
                         StatusPill(
-                            text = stringResource(R.string.badge_unverified_count, app.unverifiedCount),
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                            text = stringResource(R.string.badge_disabled),
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
                     if (hasConflict) {
                         StatusPill(
-                            text = stringResource(R.string.badge_conflict_count, conflictAppCount),
+                            text = stringResource(R.string.badge_conflict_single),
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                             showWarning = true
                         )
-                    }
-
-                    if (showSystemBadge) {
+                    } else if (app.unverifiedCount > 0) {
                         StatusPill(
-                            text = stringResource(R.string.badge_system),
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = stringResource(R.string.badge_unverified_single),
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                         )
                     }
                 }
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
             )
         }
     }
@@ -637,13 +594,12 @@ private fun AppLinkCard(
 @Composable
 private fun DirectInspectRow(
     app: InstalledUserApp,
-    shape: Shape,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
     Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+        shape = LinkFixCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
@@ -667,7 +623,7 @@ private fun DirectInspectRow(
                     Text(
                         text = app.packageName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -675,13 +631,13 @@ private fun DirectInspectRow(
                 Text(
                     text = stringResource(R.string.direct_inspect_hint),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
             Icon(
                 imageVector = Icons.Rounded.Link,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                tint = MaterialTheme.colorScheme.primary
             )
         }
     }

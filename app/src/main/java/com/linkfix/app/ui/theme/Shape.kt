@@ -15,32 +15,14 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Material 3 Expressive shape scale with generous curves and tight inner
- * segmented-list corners for grouped card stacks.
+ * Calm, consistent Material 3 shape scale with uniform card corners.
  */
 val LinkFixShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
-object SegmentedListShapes {
-    private val Outer = 22.dp
-    private val Inner = 6.dp
-
-    val Single = RoundedCornerShape(Outer)
-    val Top = RoundedCornerShape(topStart = Outer, topEnd = Outer, bottomStart = Inner, bottomEnd = Inner)
-    val Middle = RoundedCornerShape(Inner)
-    val Bottom = RoundedCornerShape(topStart = Inner, topEnd = Inner, bottomStart = Outer, bottomEnd = Outer)
-
-    fun forIndex(index: Int, count: Int): RoundedCornerShape {
-        return when {
-            count <= 1 -> Single
-            index == 0 -> Top
-            index == count - 1 -> Bottom
-            else -> Middle
-        }
-    }
-}
+val LinkFixCardShape = RoundedCornerShape(16.dp)

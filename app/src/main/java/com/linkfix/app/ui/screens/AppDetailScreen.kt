@@ -13,7 +13,6 @@ package com.linkfix.app.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -39,12 +38,12 @@ import androidx.compose.material.icons.automirrored.rounded.Launch
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -76,8 +75,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -86,13 +83,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.linkfix.app.R
 import com.linkfix.app.model.AppLinkInfo
+import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.DomainEntry
 import com.linkfix.app.ui.components.AppIcon
+import com.linkfix.app.ui.components.DomainStatusPill
 import com.linkfix.app.ui.components.LtrContent
 import com.linkfix.app.ui.components.StatusPill
 import com.linkfix.app.ui.components.openExternalHttpUrl
-import com.linkfix.app.ui.theme.SegmentedListShapes
+import com.linkfix.app.ui.theme.LinkFixCardShape
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -100,12 +99,13 @@ import java.util.Locale
 fun AppDetailScreen(
     app: AppLinkInfo,
     conflicts: List<DomainConflict>,
+    claimsByDomain: Map<String, List<DomainClaim>>,
     isBusy: Boolean,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
-    onOpenLogs: () -> Unit,
     onToggleLinkHandling: (Boolean) -> Unit,
     onToggleDomain: (String, Boolean) -> Unit,
+    onInspectDomain: (String) -> Unit,
     onEnableAll: () -> Unit,
     onForceApprove: () -> Unit,
     onResolveConflicts: () -> Unit,
@@ -180,7 +180,7 @@ fun AppDetailScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 },
                 actions = {
@@ -191,6 +191,7 @@ fun AppDetailScreen(
                                 contentDescription = stringResource(R.string.action_more_options)
                             )
                         }
+                        // Single home for secondary/maintenance actions
                         DropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
@@ -230,15 +231,6 @@ fun AppDetailScreen(
                                     showResetConfirm = true
                                 }
                             )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_shell_logs)) },
-                                leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenLogs()
-                                }
-                            )
                         }
                     }
                 }
@@ -261,31 +253,29 @@ fun AppDetailScreen(
                     top = 8.dp,
                     bottom = 28.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                // Hero header card: app identity, Open App button, master link-handling switch
+                // Hero card: app identity, Open app (when launchable), master link-handling switch
                 item(key = "hero") {
                     Card(
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(18.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                AppIcon(packageName = app.packageName, size = 56.dp)
+                                AppIcon(packageName = app.packageName, size = 52.dp)
                                 Spacer(Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -374,7 +364,7 @@ fun AppDetailScreen(
                             }
 
                             Surface(
-                                shape = MaterialTheme.shapes.medium,
+                                shape = LinkFixCardShape,
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -410,7 +400,7 @@ fun AppDetailScreen(
                     }
                 }
 
-                // Conflict resolution banner (high emphasis when active conflicts exist)
+                // Conflict banner (only when conflicts exist)
                 if (competingApps.isNotEmpty()) {
                     item(key = "conflicts") {
                         Card(
@@ -418,11 +408,9 @@ fun AppDetailScreen(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer
                             ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 12.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(18.dp)) {
+                            Column(modifier = Modifier.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Rounded.WarningAmber,
@@ -446,7 +434,7 @@ fun AppDetailScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = onResolveConflicts,
                                     enabled = !isBusy,
@@ -466,13 +454,11 @@ fun AppDetailScreen(
                     }
                 }
 
-                // Focused primary link-control actions
+                // Primary row: 2 balanced buttons
                 item(key = "primary_actions") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 14.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Button(
                             onClick = onForceApprove,
@@ -480,7 +466,7 @@ fun AppDetailScreen(
                             shape = CircleShape,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(46.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Bolt,
@@ -501,7 +487,7 @@ fun AppDetailScreen(
                             shape = CircleShape,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(46.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DoneAll,
@@ -518,20 +504,20 @@ fun AppDetailScreen(
                     }
                 }
 
-                // Supported domains section
+                // Supported domains header
                 item(key = "domains_header") {
                     Text(
                         text = stringResource(R.string.detail_supported_domains, app.domains.size),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 8.dp)
+                        modifier = Modifier.padding(start = 4.dp, top = 6.dp)
                     )
                 }
 
                 if (app.domains.isEmpty()) {
                     item(key = "domains_empty") {
                         Surface(
-                            shape = SegmentedListShapes.Single,
+                            shape = LinkFixCardShape,
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -539,21 +525,25 @@ fun AppDetailScreen(
                                 text = stringResource(R.string.detail_no_domains),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(18.dp)
+                                modifier = Modifier.padding(16.dp)
                             )
                         }
                     }
                 } else {
-                    itemsIndexed(
+                    items(
                         items = app.domains,
-                        key = { _, entry -> entry.domain }
-                    ) { index, entry ->
-                        val isContested = entry.domain.lowercase(Locale.ROOT) in contestedDomains
+                        key = { it.domain }
+                    ) { entry ->
+                        val domainKey = entry.domain.lowercase(Locale.ROOT)
+                        val isContested = domainKey in contestedDomains
+                        val sharedCount = claimsByDomain[domainKey]?.size ?: 1
                         DomainRowCard(
                             entry = entry,
+                            linkHandlingAllowed = app.linkHandlingAllowed,
                             isContested = isContested,
+                            sharedAppCount = sharedCount,
                             isBusy = isBusy,
-                            shape = SegmentedListShapes.forIndex(index, app.domains.size),
+                            onRowClick = { onInspectDomain(entry.domain) },
                             onToggle = { checked -> onToggleDomain(entry.domain, checked) },
                             onOpenDomain = {
                                 val cleanDomain = entry.domain.removePrefix("*.")
@@ -562,106 +552,7 @@ fun AppDetailScreen(
                         )
                     }
                 }
-
-                // Secondary / maintenance tools section (also duplicated in top-bar overflow menu)
-                item(key = "tools_header") {
-                    Text(
-                        text = stringResource(R.string.detail_maintenance_section),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 6.dp, top = 22.dp, bottom = 8.dp)
-                    )
-                }
-
-                item(key = "tool_app_settings") {
-                    MaintenanceActionRow(
-                        shape = SegmentedListShapes.Top,
-                        icon = Icons.Rounded.Settings,
-                        title = stringResource(R.string.action_system_app_settings),
-                        onClick = { openAppSystemSettings(context, app.packageName) }
-                    )
-                }
-                item(key = "tool_open_default") {
-                    MaintenanceActionRow(
-                        shape = SegmentedListShapes.Middle,
-                        icon = Icons.Rounded.Link,
-                        title = stringResource(R.string.action_system_open_by_default),
-                        onClick = { openAppDefaultLinksSettings(context, app.packageName) }
-                    )
-                }
-                item(key = "tool_reverify") {
-                    MaintenanceActionRow(
-                        shape = SegmentedListShapes.Middle,
-                        icon = Icons.Rounded.Refresh,
-                        title = stringResource(R.string.action_reverify),
-                        enabled = !isBusy,
-                        onClick = onReVerify
-                    )
-                }
-                item(key = "tool_reset") {
-                    MaintenanceActionRow(
-                        shape = SegmentedListShapes.Middle,
-                        icon = Icons.Rounded.RestartAlt,
-                        title = stringResource(R.string.action_reset),
-                        enabled = !isBusy,
-                        isDestructive = true,
-                        onClick = { showResetConfirm = true }
-                    )
-                }
-                item(key = "tool_logs") {
-                    MaintenanceActionRow(
-                        shape = SegmentedListShapes.Bottom,
-                        icon = Icons.Rounded.Terminal,
-                        title = stringResource(R.string.action_shell_logs),
-                        onClick = onOpenLogs
-                    )
-                }
             }
-        }
-    }
-}
-
-@Composable
-private fun MaintenanceActionRow(
-    shape: Shape,
-    icon: ImageVector,
-    title: String,
-    enabled: Boolean = true,
-    isDestructive: Boolean = false,
-    onClick: () -> Unit
-) {
-    val tint = when {
-        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-        isDestructive -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val textColor = when {
-        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-        isDestructive -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-
-    Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint)
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = textColor,
-                modifier = Modifier.weight(1f)
-            )
         }
     }
 }
@@ -670,42 +561,25 @@ private fun MaintenanceActionRow(
 @Composable
 private fun DomainRowCard(
     entry: DomainEntry,
+    linkHandlingAllowed: Boolean,
     isContested: Boolean,
+    sharedAppCount: Int,
     isBusy: Boolean,
-    shape: Shape,
+    onRowClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onOpenDomain: () -> Unit
 ) {
-    val stateLabel = when {
-        entry.verificationState == "verified" -> stringResource(R.string.domain_state_verified)
-        entry.verificationState == "approved" -> stringResource(R.string.domain_state_approved)
-        entry.verificationState == "system_configured" -> stringResource(R.string.domain_state_system)
-        entry.isUserEnabled -> stringResource(R.string.domain_state_user_enabled)
-        entry.isUserDisabled -> stringResource(R.string.domain_state_user_disabled)
-        entry.verificationState.toIntOrNull()?.let { it >= 1024 } == true ->
-            stringResource(R.string.domain_state_unverified_code, entry.verificationState)
-        entry.verificationState == "none" -> stringResource(R.string.domain_state_none)
-        else -> entry.verificationState
-    }
-
-    val (pillBg, pillFg) = when {
-        entry.isEffectivelyActive ->
-            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        entry.isNumericFailure ->
-            MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-        else ->
-            MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
     Surface(
-        shape = shape,
+        shape = LinkFixCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onRowClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 16.dp, end = 10.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -718,15 +592,14 @@ private fun DomainRowCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    StatusPill(
-                        text = stateLabel,
-                        containerColor = pillBg,
-                        contentColor = pillFg
+                    DomainStatusPill(
+                        entry = entry,
+                        linkHandlingAllowed = linkHandlingAllowed
                     )
                     if (isContested) {
                         StatusPill(
@@ -734,6 +607,14 @@ private fun DomainRowCard(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                             showWarning = true
+                        )
+                    }
+                    if (sharedAppCount >= 2) {
+                        StatusPill(
+                            text = stringResource(R.string.badge_shared_count, sharedAppCount),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            leadingIcon = Icons.Rounded.Layers
                         )
                     }
                 }
@@ -781,17 +662,13 @@ private fun openAppSystemSettings(context: Context, packageName: String) {
 }
 
 private fun openAppDefaultLinksSettings(context: Context, packageName: String) {
-    val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        runCatching {
-            val intent = Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS).apply {
-                data = Uri.fromParts("package", packageName, null)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }.isSuccess
-    } else {
-        false
-    }
+    val opened = runCatching {
+        val intent = Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }.isSuccess
     if (!opened) {
         openAppSystemSettings(context, packageName)
     }

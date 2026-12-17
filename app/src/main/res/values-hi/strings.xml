@@ -7,23 +7,20 @@
     <string name="app_tagline">Shizuku के ज़रिए बिना रूट के Android ऐप लिंक प्रबंधित करें और सुधारें।</string>
 
     <!-- Common actions -->
-    <string name="action_about">परिचय</string>
-    <string name="action_about_updates">परिचय और अपडेट</string>
     <string name="action_back">वापस</string>
     <string name="action_cancel">रद्द करें</string>
     <string name="action_clear">साफ़ करें</string>
     <string name="action_close">बंद करें</string>
     <string name="action_enable_all">सभी चालू करें</string>
-    <string name="action_export_backup">बैकअप निर्यात करें (JSON)</string>
+    <string name="action_export_backup">लिंक सेटिंग्स निर्यात करें (JSON)</string>
     <string name="action_force_approve">ज़बरदस्ती स्वीकृत करें</string>
-    <string name="action_import_backup">बैकअप आयात करें (JSON)</string>
+    <string name="action_import_backup">लिंक सेटिंग्स आयात करें (JSON)</string>
     <string name="action_inspect_package">पैकेज जांचें: %1$s</string>
     <string name="action_more_options">अधिक विकल्प</string>
     <string name="action_ok">ठीक है</string>
     <string name="action_open_app">ऐप खोलें</string>
     <string name="action_paste">पेस्ट करें</string>
     <string name="action_recheck">फिर से जांचें</string>
-    <string name="action_refresh">रीफ़्रेश करें</string>
     <string name="action_refresh_status">स्थिति रीफ़्रेश करें</string>
     <string name="action_reset">रीसेट करें</string>
     <string name="action_resolve_conflicts">टकराव वाले ऐप बंद करें और इसे स्वीकृत करें</string>
@@ -39,10 +36,10 @@
     <!-- Filters & main list -->
     <string name="filter_my_apps">मेरे ऐप</string>
     <string name="filter_all">सभी</string>
-    <string name="filter_unverified">असत्यापित (1024)</string>
+    <string name="filter_unverified">असत्यापित</string>
     <string name="filter_conflicts">टकराव</string>
     <string name="filter_with_count">%1$s (%2$d)</string>
-    <string name="main_subtitle_apps_count">लिंक समर्थित %1$d ऐप</string>
+    <string name="main_subtitle_apps_count">%1$d ऐप</string>
     <string name="main_subtitle_with_conflicts">%1$d ऐप · %2$d टकराव</string>
     <string name="search_placeholder">नाम, पैकेज या डोमेन से खोजें…</string>
     <string name="loading_app_links">सिस्टम ऐप लिंक डेटाबेस पढ़ा जा रहा है…</string>
@@ -54,7 +51,6 @@
     <string name="badge_active_ratio">सक्रिय (%1$d/%2$d)</string>
     <string name="badge_disabled">अक्षम</string>
     <string name="badge_unverified_count">असत्यापित: %1$d</string>
-    <string name="badge_conflict_count">टकराव (%1$d)</string>
     <string name="badge_conflict_single">टकराव</string>
     <string name="badge_default">डिफ़ॉल्ट</string>
     <string name="badge_system">सिस्टम</string>
@@ -66,7 +62,6 @@
     <string name="detail_conflict_body">निम्न ऐप वर्तमान में कुछ समान डोमेन का उपयोग कर रहे हैं: %1$s। Android एक समय में केवल एक ही ऐप को किसी लिंक को खोलने की अनुमति देता है।</string>
     <string name="detail_supported_domains">समर्थित डोमेन (%1$d)</string>
     <string name="detail_no_domains">इस पैकेज के लिए कोई वेब डोमेन नहीं मिला।</string>
-    <string name="detail_maintenance_section">टूल और सिस्टम सेटिंग्स</string>
     <string name="reset_confirm_title">ऐप लिंक रीसेट करें?</string>
     <string name="reset_confirm_body">यह %1$s के लिंक सत्यापन और डोमेन चयन को Android डिफ़ॉल्ट पर रीसेट कर देगा।</string>
 
@@ -114,7 +109,6 @@
 
     <!-- About sheet -->
     <string name="about_version_format">v%1$s (%2$d)</string>
-    <string name="about_description">Android के लिए ओपन-सोर्स ऐप लिंक प्रबंधक। Shizuku के ज़रिए सीमित OEM स्किन और पैच किए गए ऐप में लिंक नियंत्रण बहाल करने के लिए बनाया गया।</string>
     <string name="about_check_updates">अपडेट जांचें</string>
     <string name="about_releases_subtitle">GitHub रिलीज़ खोलें</string>
     <string name="about_github_repo">GitHub रिपॉज़िटरी</string>
@@ -175,4 +169,39 @@
     <string name="error_shizuku_stopped">Shizuku चलना बंद हो गया; इसे Shizuku ऐप से फिर से शुरू करें</string>
     <string name="error_shizuku_process_create">Shizuku प्रक्रिया शुरू करने में विफल</string>
     <string name="error_shizuku_exec_failed">Shizuku के ज़रिए कमांड नहीं चल सका; सुनिश्चित करें कि यह चल रहा है और अधिकृत है</string>
+
+    <!-- Settings & same-domain lookup -->
+    <string name="about_credit">Gemini Neon के साथ Vibe Coding द्वारा निर्मित</string>
+    <string name="action_compare">तुलना करें</string>
+    <string name="action_use">चुनें</string>
+    <string name="badge_current">वर्तमान</string>
+    <string name="badge_shared_count">साझा (%1$d)</string>
+    <string name="badge_unverified_single">असत्यापित</string>
+    <string name="domain_apps_make_handler">%1$s को यह डोमेन सौंपें</string>
+    <string name="domain_apps_sole_handler">वर्तमान में %1$s इस डोमेन को संभालता है</string>
+    <string name="domain_apps_subtitle">इस डोमेन के लिए %1$d ऐप पंजीकृत हैं</string>
+    <string name="domain_apps_wildcard_note">वाइल्डकार्ड डोमेन अलग से असाइन नहीं किए जा सकते।</string>
+    <string name="domain_state_links_off">लिंक बंद</string>
+    <string name="error_invalid_domain">अमान्य या असमर्थित डोमेन: %1$s</string>
+    <string name="language_system">सिस्टम डिफ़ॉल्ट</string>
+    <string name="msg_domain_assigned">%1$s को %2$s को सौंपा गया</string>
+    <string name="search_domain_compare_title">%1$d ऐप %2$s का दावा करते हैं</string>
+    <string name="settings_dynamic_color_subtitle">वॉलपेपर के रंग उपयोग करें (Material You)</string>
+    <string name="settings_dynamic_color_title">डायनामिक रंग</string>
+    <string name="settings_export_subtitle">लिंक स्थिति और चुने गए डोमेन फ़ाइल में सहेजें</string>
+    <string name="settings_import_subtitle">इंस्टॉल किए गए ऐप के लिए लिंक सेटिंग्स पुनर्स्थापित करें</string>
+    <string name="settings_language_title">ऐप की भाषा</string>
+    <string name="settings_logs_count">%1$d प्रविष्टियाँ दर्ज</string>
+    <string name="settings_logs_subtitle">चलाए गए सिस्टम कमांड देखें</string>
+    <string name="settings_requires_shizuku">इस विकल्प के लिए पहले Shizuku कनेक्ट करें</string>
+    <string name="settings_section_about">परिचय और अपडेट</string>
+    <string name="settings_section_appearance">रूप-रंग</string>
+    <string name="settings_section_backup">बैकअप और पुनर्स्थापना</string>
+    <string name="settings_section_diagnostics">डायग्नोस्टिक्स</string>
+    <string name="settings_section_language">भाषा</string>
+    <string name="settings_theme_title">थीम</string>
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="theme_dark">डार्क</string>
+    <string name="theme_light">लाइट</string>
+    <string name="theme_system">सिस्टम डिफ़ॉल्ट</string>
 </resources>

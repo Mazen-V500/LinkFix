@@ -11,6 +11,7 @@
 package com.linkfix.app.data
 
 import com.linkfix.app.model.AppLinkInfo
+import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.DomainEntry
 import com.linkfix.app.security.InputValidator
@@ -513,6 +514,83 @@ object AppLinksParser {
             }
         }
         return conflictsByPkg
+    }
+
+    /**
+     * Indexes every declared domain (lowercased) to all installed apps claiming it,
+     * sorted with currently active/verified handlers first.
+     */
+    fun indexDomainClaims(apps: List<AppLinkInfo>): Map<String, List<DomainClaim>> {
+        val grouped = HashMap<String, MutableList<DomainClaim>>()
+        val seenPerDomain = HashMap<String, MutableSet<String>>()
+
+        for (app in apps) {
+            for (entry in app.domains) {
+                val key = entry.domain.lowercase(Locale.ROOT)
+                val seen = seenPerDomain.getOrPut(key) { HashSet() }
+                if (!seen.add(app.packageName)) continue
+                grouped.getOrPut(key) { mutableListOf() }.add(
+                    DomainClaim(
+                        domain = entry.domain,
+                        packageName = app.packageName,
+                        appLabel = app.appLabel,
+                        isSystemApp = app.isSystemApp,
+                        linkHandlingAllowed = app.linkHandlingAllowed,
+                        entry = entry
+                    )
+                )
+            }
+        }
+
+        val comparator = compareBy<DomainClaim> { claim ->
+            when {
+                claim.isHandlingDomain && claim.entry.isImmutableVerified -> 0
+                claim.isHandlingDomain && claim.entry.isForceApproved -> 1
+                claim.isHandlingDomain -> 2
+                !claim.linkHandlingAllowed -> 3
+                claim.entry.isNumericFailure -> 4
+                else -> 5
+            }
+        }
+            .thenBy { if (it.isSystemApp) 1 else 0 }
+            .thenBy { it.appLabel.lowercase(Locale.ROOT) }
+            .thenBy { it.packageName.lowercase(Locale.ROOT) }
+
+        return grouped.mapValues { (_, list) -> list.sortedWith(comparator) }
+    }
+
+    /**
+     * If a search query resembles a domain or URL, finds the best matching domain
+     * claimed by 2 or more apps so the user can compare them directly.
+     */
+    fun findMatchedSharedDomain(
+        rawQuery: String,
+        claimsByDomain: Map<String, List<DomainClaim>>
+    ): Pair<String, List<DomainClaim>>? {
+        val trimmed = rawQuery.trim().lowercase(Locale.ROOT)
+        if (trimmed.length < 4 || trimmed.any { it.isWhitespace() }) return null
+
+        val host = trimmed
+            .removePrefix("https://")
+            .removePrefix("http://")
+            .substringBefore('/')
+            .substringBefore('?')
+            .substringBefore('#')
+            .substringBefore(':')
+            .trimEnd('.')
+
+        if (host.length < 4 || !host.contains('.')) return null
+
+        claimsByDomain[host]?.takeIf { it.size >= 2 }?.let { return host to it }
+        claimsByDomain["www.$host"]?.takeIf { it.size >= 2 }?.let { return "www.$host" to it }
+
+        val suffix = ".$host"
+        return claimsByDomain.entries
+            .asSequence()
+            .filter { (domain, claims) -> claims.size >= 2 && domain.endsWith(suffix) }
+            .sortedWith(compareByDescending<Map.Entry<String, List<DomainClaim>>> { it.value.size }.thenBy { it.key.length })
+            .firstOrNull()
+            ?.let { it.key to it.value }
     }
 
     /**

@@ -25,10 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
@@ -67,7 +67,7 @@ fun ShizukuSetupScreen(
     onRequestPermission: () -> Unit,
     onRecheck: () -> Unit,
     onOpenTestLink: () -> Unit,
-    onOpenAbout: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -334,14 +334,14 @@ fun ShizukuSetupScreen(
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.action_test_link))
                 }
-                TextButton(onClick = onOpenAbout) {
+                TextButton(onClick = onOpenSettings) {
                     Icon(
-                        imageVector = Icons.Rounded.Info,
+                        imageVector = Icons.Rounded.Settings,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_about))
+                    Text(stringResource(R.string.settings_title))
                 }
             }
         }
