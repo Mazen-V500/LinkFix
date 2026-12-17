@@ -123,10 +123,10 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
 
     private val appContext = application.applicationContext
     private val preferences = AppPreferences(appContext)
-    private val shizukuManager = ShizukuManager(appContext)
+    private val initialPrefs = preferences.read()
+    private val shizukuManager = ShizukuManager(appContext, initialPrefs.shellLogsEnabled)
     private val repository = AppLinksRepository(appContext, shizukuManager)
 
-    private val initialPrefs = preferences.read()
     private val internalState = MutableStateFlow(
         LinkFixUiState(
             preferences = initialPrefs,
@@ -198,6 +198,17 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         internalState.update { it.copy(preferences = it.preferences.copy(dynamicColor = enabled)) }
     }
 
+    fun setShellLogsEnabled(enabled: Boolean) {
+        preferences.setShellLogsEnabled(enabled)
+        shizukuManager.setLoggingEnabled(enabled)
+        internalState.update {
+            it.copy(
+                preferences = it.preferences.copy(shellLogsEnabled = enabled),
+                showLogsDialog = if (enabled) it.showLogsDialog else false
+            )
+        }
+    }
+
     fun openSettings() {
         internalState.update { it.copy(showSettings = true) }
     }
@@ -220,6 +231,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setShowLogsDialog(show: Boolean) {
+        if (show && !internalState.value.preferences.shellLogsEnabled) return
         internalState.update { it.copy(showLogsDialog = show) }
     }
 

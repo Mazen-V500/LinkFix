@@ -26,7 +26,6 @@
     <string name="action_resolve_conflicts">Désactiver les conflits et approuver cette app</string>
     <string name="action_retry">Réessayer</string>
     <string name="action_reverify">Revérifier</string>
-    <string name="action_shell_logs">Journal des commandes</string>
     <string name="action_show_all_apps">Afficher toutes les apps</string>
     <string name="action_system_app_settings">Paramètres système de l\'application</string>
     <string name="action_system_open_by_default">Paramètres d\'ouverture par défaut</string>
@@ -91,7 +90,6 @@
     <!-- Test link sheet -->
     <string name="test_link_title">Tester un lien</string>
     <string name="test_link_subtitle">Collez une URL HTTP/HTTPS pour voir quelle application Android ouvrira.</string>
-    <string name="test_link_placeholder">https://youtu.be/…</string>
     <string name="test_link_check">Vérifier le gestionnaire</string>
     <string name="test_link_default_handler">Application par défaut</string>
     <string name="test_link_no_handler">Aucune application installée ne peut ouvrir cette URL.</string>
@@ -204,4 +202,10 @@
     <string name="theme_dark">Sombre</string>
     <string name="theme_light">Clair</string>
     <string name="theme_system">Thème du système</string>
+
+    <string name="settings_shell_logs_toggle_title">Activer le journal des commandes</string>
+    <string name="settings_shell_logs_toggle_subtitle">Enregistrer en mémoire les commandes système exécutées</string>
+    <string name="settings_view_shell_logs">Voir le journal des commandes</string>
+    <string name="detail_empty_pane_title">Sélectionner une application</string>
+    <string name="detail_empty_pane_subtitle">Choisissez une application dans la liste pour inspecter et gérer ses liens pris en charge.</string>
 </resources>

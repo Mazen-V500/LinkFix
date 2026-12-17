@@ -26,7 +26,6 @@
     <string name="action_resolve_conflicts">Desativar conflitantes e aprovar este app</string>
     <string name="action_retry">Tentar novamente</string>
     <string name="action_reverify">Verificar novamente</string>
-    <string name="action_shell_logs">Registro de comandos</string>
     <string name="action_show_all_apps">Mostrar todos os apps</string>
     <string name="action_system_app_settings">Configurações do app no sistema</string>
     <string name="action_system_open_by_default">Configurações de abrir por padrão</string>
@@ -91,7 +90,6 @@
     <!-- Test link sheet -->
     <string name="test_link_title">Testar link</string>
     <string name="test_link_subtitle">Cole qualquer URL HTTP/HTTPS para ver qual aplicativo o Android abrirá.</string>
-    <string name="test_link_placeholder">https://youtu.be/…</string>
     <string name="test_link_check">Verificar manipulador</string>
     <string name="test_link_default_handler">App padrão</string>
     <string name="test_link_no_handler">Nenhum app instalado pode abrir esta URL.</string>
@@ -204,4 +202,10 @@
     <string name="theme_dark">Escuro</string>
     <string name="theme_light">Claro</string>
     <string name="theme_system">Padrão do sistema</string>
+
+    <string name="settings_shell_logs_toggle_title">Ativar registro de comandos</string>
+    <string name="settings_shell_logs_toggle_subtitle">Registrar em memória os comandos do sistema executados</string>
+    <string name="settings_view_shell_logs">Ver registro de comandos</string>
+    <string name="detail_empty_pane_title">Selecione um aplicativo</string>
+    <string name="detail_empty_pane_subtitle">Escolha um aplicativo na lista para inspecionar e gerenciar seus links compatíveis.</string>
 </resources>

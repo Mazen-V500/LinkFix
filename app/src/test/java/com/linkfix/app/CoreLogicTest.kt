@@ -433,5 +433,74 @@ class CoreLogicTest {
         assertEquals(com.linkfix.app.data.AppLanguage.ZH_CN, com.linkfix.app.data.AppLanguage.fromLanguageTags("zh-Hans-CN"))
         assertEquals(com.linkfix.app.data.AppLanguage.PT, com.linkfix.app.data.AppLanguage.fromLanguageTags("pt-BR"))
         assertEquals(com.linkfix.app.data.AppLanguage.SYSTEM, com.linkfix.app.data.AppLanguage.fromLanguageTags("ja-JP"))
+        assertFalse(com.linkfix.app.data.UserPreferences().shellLogsEnabled)
+    }
+
+    @Test
+    fun windowWidthClass_mapsBreakpointsAndPadding() {
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.COMPACT, com.linkfix.app.ui.theme.WindowWidthClass.fromWidthDp(0))
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.COMPACT, com.linkfix.app.ui.theme.WindowWidthClass.fromWidthDp(360))
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.COMPACT, com.linkfix.app.ui.theme.WindowWidthClass.fromWidthDp(599))
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.MEDIUM, com.linkfix.app.ui.theme.WindowWidthClass.fromWidthDp(600))
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.MEDIUM, com.linkfix.app.ui.theme.WindowWidthClass.fromWidthDp(720))
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.MEDIUM, com.linkfix.app.ui.theme.WindowWidthClass.fromWidthDp(839))
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.EXPANDED, com.linkfix.app.ui.theme.WindowWidthClass.fromWidthDp(840))
+        assertEquals(com.linkfix.app.ui.theme.WindowWidthClass.EXPANDED, com.linkfix.app.ui.theme.WindowWidthClass.fromWidthDp(1280))
+        assertEquals(16f, com.linkfix.app.ui.theme.WindowWidthClass.COMPACT.horizontalPadding.value, 0f)
+        assertEquals(24f, com.linkfix.app.ui.theme.WindowWidthClass.MEDIUM.horizontalPadding.value, 0f)
+        assertEquals(24f, com.linkfix.app.ui.theme.WindowWidthClass.EXPANDED.horizontalPadding.value, 0f)
+    }
+
+    @Test
+    fun menuGroupPosition_computesGraduatedCornerRadii() {
+        val density = androidx.compose.ui.unit.Density(1f)
+        val size = androidx.compose.ui.geometry.Size(200f, 100f)
+
+        assertEquals(
+            com.linkfix.app.ui.components.MenuGroupPosition.SINGLE,
+            com.linkfix.app.ui.components.MenuGroupPosition.forIndex(0, 1)
+        )
+        assertEquals(
+            com.linkfix.app.ui.components.MenuGroupPosition.FIRST,
+            com.linkfix.app.ui.components.MenuGroupPosition.forIndex(0, 3)
+        )
+        assertEquals(
+            com.linkfix.app.ui.components.MenuGroupPosition.MIDDLE,
+            com.linkfix.app.ui.components.MenuGroupPosition.forIndex(1, 3)
+        )
+        assertEquals(
+            com.linkfix.app.ui.components.MenuGroupPosition.LAST,
+            com.linkfix.app.ui.components.MenuGroupPosition.forIndex(2, 3)
+        )
+
+        val single = com.linkfix.app.ui.components.MenuGroupPosition.SINGLE.shape()
+        assertEquals(24f, single.topStart.toPx(size, density), 0f)
+        assertEquals(24f, single.topEnd.toPx(size, density), 0f)
+        assertEquals(24f, single.bottomStart.toPx(size, density), 0f)
+        assertEquals(24f, single.bottomEnd.toPx(size, density), 0f)
+
+        val first = com.linkfix.app.ui.components.MenuGroupPosition.FIRST.shape()
+        assertEquals(24f, first.topStart.toPx(size, density), 0f)
+        assertEquals(24f, first.topEnd.toPx(size, density), 0f)
+        assertEquals(6f, first.bottomStart.toPx(size, density), 0f)
+        assertEquals(6f, first.bottomEnd.toPx(size, density), 0f)
+
+        val middle = com.linkfix.app.ui.components.MenuGroupPosition.MIDDLE.shape()
+        assertEquals(6f, middle.topStart.toPx(size, density), 0f)
+        assertEquals(6f, middle.bottomEnd.toPx(size, density), 0f)
+
+        val last = com.linkfix.app.ui.components.MenuGroupPosition.LAST.shape()
+        assertEquals(6f, last.topStart.toPx(size, density), 0f)
+        assertEquals(6f, last.topEnd.toPx(size, density), 0f)
+        assertEquals(24f, last.bottomStart.toPx(size, density), 0f)
+        assertEquals(24f, last.bottomEnd.toPx(size, density), 0f)
+    }
+
+    @Test
+    fun neutralExampleUrls_areNonEmptyAndExcludeYoutube() {
+        val urls = com.linkfix.app.ui.components.NEUTRAL_EXAMPLE_URLS
+        assertTrue(urls.size >= 4)
+        assertTrue(urls.all { it.startsWith("https://") })
+        assertTrue(urls.none { it.contains("youtu", ignoreCase = true) })
     }
 }

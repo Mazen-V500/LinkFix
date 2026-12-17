@@ -26,7 +26,6 @@
     <string name="action_resolve_conflicts">टकराव वाले ऐप बंद करें और इसे स्वीकृत करें</string>
     <string name="action_retry">पुनः प्रयास करें</string>
     <string name="action_reverify">फिर से सत्यापित करें</string>
-    <string name="action_shell_logs">शेल लॉग</string>
     <string name="action_show_all_apps">सभी ऐप दिखाएं</string>
     <string name="action_system_app_settings">सिस्टम ऐप सेटिंग्स</string>
     <string name="action_system_open_by_default">सिस्टम डिफ़ॉल्ट रूप से खोलें सेटिंग्स</string>
@@ -91,7 +90,6 @@
     <!-- Test link sheet -->
     <string name="test_link_title">लिंक जांचें</string>
     <string name="test_link_subtitle">यह देखने के लिए कोई भी HTTP/HTTPS URL पेस्ट करें कि Android कौन-सा ऐप खोलेगा।</string>
-    <string name="test_link_placeholder">https://youtu.be/…</string>
     <string name="test_link_check">हैंडलर जांचें</string>
     <string name="test_link_default_handler">डिफ़ॉल्ट हैंडलर</string>
     <string name="test_link_no_handler">कोई भी इंस्टॉल ऐप इस URL को नहीं खोल सकता।</string>
@@ -204,4 +202,10 @@
     <string name="theme_dark">डार्क</string>
     <string name="theme_light">लाइट</string>
     <string name="theme_system">सिस्टम डिफ़ॉल्ट</string>
+
+    <string name="settings_shell_logs_toggle_title">शेल लॉग सक्षम करें</string>
+    <string name="settings_shell_logs_toggle_subtitle">चलाए गए सिस्टम कमांड मेमोरी में रिकॉर्ड करें</string>
+    <string name="settings_view_shell_logs">शेल लॉग देखें</string>
+    <string name="detail_empty_pane_title">कोई ऐप चुनें</string>
+    <string name="detail_empty_pane_subtitle">समर्थित लिंक की जांच और प्रबंधन करने के लिए सूची से कोई ऐप चुनें।</string>
 </resources>

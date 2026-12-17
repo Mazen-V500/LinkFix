@@ -80,7 +80,7 @@ object InputValidator {
     /**
      * Validates and normalizes an external HTTP/HTTPS URL for link testing and launching.
      * Non-web schemes (`file:`, `content:`, `intent:`, `javascript:`, etc.) are rejected.
-     * Bare domains/paths such as `youtu.be/abc` default to `https://`.
+     * Bare domains/paths such as `example.com/path` default to `https://`.
      */
     fun normalizeAndValidateHttpUrl(raw: String): String? {
         val trimmed = raw.trim()

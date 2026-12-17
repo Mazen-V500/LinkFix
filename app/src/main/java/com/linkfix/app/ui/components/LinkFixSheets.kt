@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -83,6 +85,14 @@ import com.linkfix.app.ui.theme.LinkFixCardShape
 const val LINKFIX_REPO_URL = "https://github.com/Mazen-V500/LinkFix"
 const val LINKFIX_RELEASES_URL = "https://github.com/Mazen-V500/LinkFix/releases"
 const val LINKFIX_LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
+
+internal val NEUTRAL_EXAMPLE_URLS = listOf(
+    "https://github.com/…",
+    "https://en.wikipedia.org/…",
+    "https://www.openstreetmap.org/…",
+    "https://www.reddit.com/…",
+    "https://example.com/…"
+)
 
 fun copyToClipboard(context: Context, label: String, text: String) {
     runCatching {
@@ -238,7 +248,7 @@ fun DomainAppsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 claims.forEach { claim ->
                     val isCurrent = claim.packageName == preferredPackageName
-                    val showInlineUse = preferredPackageName == null &&
+                    val showInlineUse = preferredClaim == null &&
                         canMutate &&
                         !isWildcard &&
                         (!claim.isHandlingDomain || activeClaims.size > 1)
@@ -339,6 +349,7 @@ fun TestLinkBottomSheet(
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val exampleUrl = remember { NEUTRAL_EXAMPLE_URLS.random() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -349,6 +360,7 @@ fun TestLinkBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
@@ -371,7 +383,7 @@ fun TestLinkBottomSheet(
                 OutlinedTextField(
                     value = input,
                     onValueChange = onInputChange,
-                    placeholder = { Text(stringResource(R.string.test_link_placeholder)) },
+                    placeholder = { Text(exampleUrl) },
                     singleLine = true,
                     isError = error != null,
                     supportingText = error?.let { msg -> { Text(msg) } },
@@ -447,7 +459,7 @@ fun TestLinkBottomSheet(
                     val defaultHandler = res.defaultHandler
                     val cardColors = when {
                         defaultHandler == null -> CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         )
                         defaultHandler.isSystemChooser -> CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer
@@ -482,13 +494,13 @@ fun TestLinkBottomSheet(
                                     Icon(
                                         imageVector = Icons.Rounded.WarningAmber,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(32.dp)
                                     )
                                     Text(
                                         text = stringResource(R.string.test_link_no_handler),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 defaultHandler.isSystemChooser -> {

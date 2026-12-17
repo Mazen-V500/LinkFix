@@ -10,22 +10,30 @@
 
 package com.linkfix.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ColorLens
@@ -43,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -51,12 +60,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +87,7 @@ import com.linkfix.app.ui.components.LinkFixBrandMark
 import com.linkfix.app.ui.components.LtrContent
 import com.linkfix.app.ui.components.openExternalHttpUrl
 import com.linkfix.app.ui.theme.LinkFixCardShape
+import com.linkfix.app.ui.theme.WindowWidthClass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,15 +102,17 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
+    onToggleShellLogs: (Boolean) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
-    onOpenLogs: () -> Unit
+    onOpenLogs: () -> Unit,
+    widthClass: WindowWidthClass = WindowWidthClass.COMPACT
 ) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    var showThemeDialog by remember { mutableStateOf(false) }
-    var showLanguageDialog by remember { mutableStateOf(false) }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showThemeDialog) {
         ThemePickerDialog(
@@ -128,11 +139,15 @@ fun SettingsScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            MediumTopAppBar(
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
+                windowInsets = WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                ),
+                colors = TopAppBarDefaults.mediumTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
@@ -147,7 +162,8 @@ fun SettingsScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -163,13 +179,19 @@ fun SettingsScreen(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                contentAlignment = Alignment.TopCenter
             ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = WindowWidthClass.MAX_CONTENT_WIDTH)
+                        .fillMaxWidth()
+                        .padding(horizontal = widthClass.horizontalPadding, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
                 // Appearance
                 SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
                     SettingsActionRow(
@@ -252,16 +274,51 @@ fun SettingsScreen(
 
                 // Diagnostics
                 SettingsSection(title = stringResource(R.string.settings_section_diagnostics)) {
-                    SettingsActionRow(
-                        icon = Icons.Rounded.Terminal,
-                        title = stringResource(R.string.action_shell_logs),
-                        subtitle = if (logCount > 0) {
-                            stringResource(R.string.settings_logs_count, logCount)
-                        } else {
-                            stringResource(R.string.settings_logs_subtitle)
-                        },
-                        onClick = onOpenLogs
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleShellLogs(!preferences.shellLogsEnabled) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Terminal,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_shell_logs_toggle_title),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_shell_logs_toggle_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = preferences.shellLogsEnabled,
+                            onCheckedChange = onToggleShellLogs
+                        )
+                    }
+                    AnimatedVisibility(visible = preferences.shellLogsEnabled) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            SettingsDivider()
+                            SettingsActionRow(
+                                icon = Icons.AutoMirrored.Rounded.Article,
+                                title = stringResource(R.string.settings_view_shell_logs),
+                                subtitle = if (logCount > 0) {
+                                    stringResource(R.string.settings_logs_count, logCount)
+                                } else {
+                                    stringResource(R.string.settings_logs_subtitle)
+                                },
+                                onClick = onOpenLogs
+                            )
+                        }
+                    }
                 }
 
                 // About & updates
@@ -327,6 +384,7 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
+                }
             }
         }
     }

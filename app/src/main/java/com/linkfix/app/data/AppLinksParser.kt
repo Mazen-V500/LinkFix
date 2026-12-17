@@ -104,7 +104,7 @@ object AppLinksParser {
             val indent = rawLine.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) 0 else it }
             val trimmed = rawLine.trim()
 
-            // Detect package header lines (e.g. `com.google.android.youtube:`).
+            // Detect package header lines (e.g. `com.example.app:`).
             val allowedHeaderIndent = if (packageIndent >= 0) packageIndent else 4
             if (indent <= allowedHeaderIndent && trimmed.endsWith(":")) {
                 val candidate = trimmed.removeSuffix(":").trim()

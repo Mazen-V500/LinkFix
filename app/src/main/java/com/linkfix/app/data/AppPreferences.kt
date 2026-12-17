@@ -65,7 +65,8 @@ enum class AppLanguage(val tag: String, val nativeName: String?) {
 
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true
+    val dynamicColor: Boolean = true,
+    val shellLogsEnabled: Boolean = false
 )
 
 class AppPreferences(context: Context) {
@@ -75,7 +76,8 @@ class AppPreferences(context: Context) {
     fun read(): UserPreferences {
         return UserPreferences(
             themeMode = ThemeMode.fromStorageKey(prefs.getString(KEY_THEME_MODE, null)),
-            dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, true)
+            dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, true),
+            shellLogsEnabled = prefs.getBoolean(KEY_SHELL_LOGS_ENABLED, false)
         )
     }
 
@@ -87,9 +89,14 @@ class AppPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_DYNAMIC_COLOR, enabled).apply()
     }
 
+    fun setShellLogsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHELL_LOGS_ENABLED, enabled).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "linkfix_prefs"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+        private const val KEY_SHELL_LOGS_ENABLED = "shell_logs_enabled"
     }
 }

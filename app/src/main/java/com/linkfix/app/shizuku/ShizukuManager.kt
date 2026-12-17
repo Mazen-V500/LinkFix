@@ -60,7 +60,10 @@ data class ShellResult(
         get() = exitCode == 0
 }
 
-class ShizukuManager(private val context: Context) {
+class ShizukuManager(
+    private val context: Context,
+    initialLoggingEnabled: Boolean = false
+) {
 
     companion object {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
@@ -82,6 +85,9 @@ class ShizukuManager(private val context: Context) {
 
     private val _commandLogs = MutableStateFlow<List<String>>(emptyList())
     val commandLogs: StateFlow<List<String>> = _commandLogs.asStateFlow()
+
+    @Volatile
+    private var loggingEnabled: Boolean = initialLoggingEnabled
 
     @Volatile
     private var shellService: IShellService? = null
@@ -196,11 +202,19 @@ class ShizukuManager(private val context: Context) {
         unbindShellService()
     }
 
+    fun setLoggingEnabled(enabled: Boolean) {
+        loggingEnabled = enabled
+        if (!enabled) {
+            _commandLogs.value = emptyList()
+        }
+    }
+
     fun clearLogs() {
         _commandLogs.value = emptyList()
     }
 
     fun appendLog(entry: String) {
+        if (!loggingEnabled) return
         val current = _commandLogs.value
         _commandLogs.value = (listOf(entry) + current).take(MAX_LOG_ENTRIES)
     }
@@ -404,6 +418,7 @@ class ShizukuManager(private val context: Context) {
     }
 
     private fun logResult(displayCmd: String, res: ShellResult, recordLog: Boolean) {
+        if (!loggingEnabled) return
         if (recordLog) {
             val preview = res.combinedOutput.take(300)
                 .ifEmpty { str(R.string.log_no_output) }

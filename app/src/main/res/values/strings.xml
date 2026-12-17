@@ -27,7 +27,6 @@
     <string name="action_resolve_conflicts">Disable conflicting &amp; approve this app</string>
     <string name="action_retry">Try again</string>
     <string name="action_reverify">Re-verify</string>
-    <string name="action_shell_logs">Shell logs</string>
     <string name="action_show_all_apps">Show all apps</string>
     <string name="action_system_app_settings">System app settings</string>
     <string name="action_system_open_by_default">System open-by-default settings</string>
@@ -92,7 +91,6 @@
     <!-- Test link sheet -->
     <string name="test_link_title">Test link</string>
     <string name="test_link_subtitle">Paste any HTTP/HTTPS URL to see which app Android will open.</string>
-    <string name="test_link_placeholder">https://youtu.be/…</string>
     <string name="test_link_check">Check handler</string>
     <string name="test_link_default_handler">Default handler</string>
     <string name="test_link_no_handler">No installed app can handle this URL.</string>
@@ -205,4 +203,10 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">System default</string>
+
+    <string name="settings_shell_logs_toggle_title">Enable Shell logs</string>
+    <string name="settings_shell_logs_toggle_subtitle">Record executed system commands in memory</string>
+    <string name="settings_view_shell_logs">View Shell logs</string>
+    <string name="detail_empty_pane_title">Select an app</string>
+    <string name="detail_empty_pane_subtitle">Choose an app from the list to inspect and manage its supported links.</string>
 </resources>

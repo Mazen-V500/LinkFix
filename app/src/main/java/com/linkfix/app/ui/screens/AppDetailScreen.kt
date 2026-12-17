@@ -17,16 +17,22 @@ import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,6 +62,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -63,12 +70,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +84,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.linkfix.app.R
@@ -89,9 +98,11 @@ import com.linkfix.app.ui.components.ExpressiveDropdownMenu
 import com.linkfix.app.ui.components.ExpressiveMenuGroup
 import com.linkfix.app.ui.components.ExpressiveMenuItem
 import com.linkfix.app.ui.components.LtrContent
+import com.linkfix.app.ui.components.MenuGroupPosition
 import com.linkfix.app.ui.components.StatusPill
 import com.linkfix.app.ui.components.openExternalHttpUrl
 import com.linkfix.app.ui.theme.LinkFixCardShape
+import com.linkfix.app.ui.theme.WindowWidthClass
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -111,12 +122,20 @@ fun AppDetailScreen(
     onResolveConflicts: () -> Unit,
     onReVerify: () -> Unit,
     onReset: () -> Unit,
-    onLaunchFailed: () -> Unit
+    onLaunchFailed: () -> Unit,
+    widthClass: WindowWidthClass = WindowWidthClass.COMPACT,
+    showBackButton: Boolean = true,
+    contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
+    showSnackbarHost: Boolean = true
 ) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var menuExpanded by remember { mutableStateOf(false) }
-    var showResetConfirm by remember { mutableStateOf(false) }
+    var showResetConfirm by rememberSaveable(app.packageName) { mutableStateOf(false) }
+
+    LaunchedEffect(app.packageName) {
+        scrollBehavior.state.heightOffset = 0f
+    }
 
     val competingApps = remember(conflicts) { conflicts.groupBy { it.competingPackage } }
     val contestedDomains = remember(conflicts) {
@@ -158,20 +177,30 @@ fun AppDetailScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        contentWindowInsets = contentWindowInsets,
+        snackbarHost = {
+            if (showSnackbarHost) {
+                SnackbarHost(snackbarHostState)
+            }
+        },
         topBar = {
-            TopAppBar(
+            MediumTopAppBar(
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
+                windowInsets = contentWindowInsets.only(
+                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                ),
+                colors = TopAppBarDefaults.mediumTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back)
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back)
+                            )
+                        }
                     }
                 },
                 title = {
@@ -179,7 +208,6 @@ fun AppDetailScreen(
                         text = app.appLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 },
@@ -191,12 +219,23 @@ fun AppDetailScreen(
                                 contentDescription = stringResource(R.string.action_more_options)
                             )
                         }
-                        // Single home for secondary/maintenance actions
                         ExpressiveDropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
                         ) {
-                            ExpressiveMenuGroup {
+                            ExpressiveMenuGroup(position = MenuGroupPosition.FIRST) {
+                                if (canLaunchApp) {
+                                    ExpressiveMenuItem(
+                                        text = stringResource(R.string.action_open_app),
+                                        icon = Icons.AutoMirrored.Rounded.Launch,
+                                        onClick = {
+                                            menuExpanded = false
+                                            if (!launchApp(context, app.packageName)) {
+                                                onLaunchFailed()
+                                            }
+                                        }
+                                    )
+                                }
                                 ExpressiveMenuItem(
                                     text = stringResource(R.string.action_system_app_settings),
                                     icon = Icons.Rounded.Settings,
@@ -214,7 +253,7 @@ fun AppDetailScreen(
                                     }
                                 )
                             }
-                            ExpressiveMenuGroup {
+                            ExpressiveMenuGroup(position = MenuGroupPosition.MIDDLE) {
                                 ExpressiveMenuItem(
                                     text = stringResource(R.string.action_reverify),
                                     icon = Icons.Rounded.Refresh,
@@ -225,7 +264,7 @@ fun AppDetailScreen(
                                     }
                                 )
                             }
-                            ExpressiveMenuGroup {
+                            ExpressiveMenuGroup(position = MenuGroupPosition.LAST) {
                                 ExpressiveMenuItem(
                                     text = stringResource(R.string.action_reset),
                                     icon = Icons.Rounded.RestartAlt,
@@ -252,16 +291,19 @@ fun AppDetailScreen(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    bottom = 28.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val sidePadding = ((maxWidth - WindowWidthClass.MAX_CONTENT_WIDTH) / 2)
+                    .coerceAtLeast(widthClass.horizontalPadding)
+                LazyColumn(
+                    contentPadding = PaddingValues(
+                        start = sidePadding,
+                        end = sidePadding,
+                        top = 8.dp,
+                        bottom = 28.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
                 // Hero card: app identity, Open app (when launchable), master link-handling switch
                 item(key = "hero") {
                     Card(
@@ -332,8 +374,8 @@ fun AppDetailScreen(
                                                     R.string.badge_unverified_count,
                                                     app.unverifiedCount
                                                 ),
-                                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                                             )
                                         }
                                         if (app.isSystemApp) {
@@ -412,7 +454,7 @@ fun AppDetailScreen(
                         Card(
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -421,14 +463,14 @@ fun AppDetailScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.WarningAmber,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = stringResource(R.string.detail_conflict_title),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
@@ -438,7 +480,7 @@ fun AppDetailScreen(
                                 Text(
                                     text = stringResource(R.string.detail_conflict_body, names),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Button(
@@ -446,66 +488,120 @@ fun AppDetailScreen(
                                     enabled = !isBusy,
                                     shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError
+                                        containerColor = MaterialTheme.colorScheme.tertiary,
+                                        contentColor = MaterialTheme.colorScheme.onTertiary
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(46.dp)
+                                        .heightIn(min = 46.dp)
                                 ) {
-                                    Text(stringResource(R.string.action_resolve_conflicts))
+                                    Text(
+                                        text = stringResource(R.string.action_resolve_conflicts),
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
                             }
                         }
                     }
                 }
 
-                // Primary row: 2 balanced buttons
+                // Primary actions: 2 balanced buttons side by side, stacked on narrow panes
                 item(key = "primary_actions") {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Button(
-                            onClick = onForceApprove,
-                            enabled = !isBusy,
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Bolt,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.action_force_approve),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        if (maxWidth >= 320.dp) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Button(
+                                    onClick = onForceApprove,
+                                    enabled = !isBusy,
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bolt,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_force_approve),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
 
-                        FilledTonalButton(
-                            onClick = onEnableAll,
-                            enabled = !isBusy && app.domains.isNotEmpty(),
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DoneAll,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.action_enable_all),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                                FilledTonalButton(
+                                    onClick = onEnableAll,
+                                    enabled = !isBusy && app.domains.isNotEmpty(),
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DoneAll,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_enable_all),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Button(
+                                    onClick = onForceApprove,
+                                    enabled = !isBusy,
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bolt,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_force_approve),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                FilledTonalButton(
+                                    onClick = onEnableAll,
+                                    enabled = !isBusy && app.domains.isNotEmpty(),
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DoneAll,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_enable_all),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -557,6 +653,7 @@ fun AppDetailScreen(
                             }
                         )
                     }
+                }
                 }
             }
         }
@@ -610,8 +707,8 @@ private fun DomainRowCard(
                     if (isContested) {
                         StatusPill(
                             text = stringResource(R.string.badge_conflict_single),
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                             showWarning = true
                         )
                     }

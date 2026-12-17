@@ -26,7 +26,6 @@
     <string name="action_resolve_conflicts">禁用冲突应用并批准此应用</string>
     <string name="action_retry">重试</string>
     <string name="action_reverify">重新验证</string>
-    <string name="action_shell_logs">命令日志</string>
     <string name="action_show_all_apps">显示全部应用</string>
     <string name="action_system_app_settings">系统应用设置</string>
     <string name="action_system_open_by_default">系统默认打开设置</string>
@@ -91,7 +90,6 @@
     <!-- Test link sheet -->
     <string name="test_link_title">测试链接</string>
     <string name="test_link_subtitle">粘贴任意 HTTP/HTTPS 网址，查看 Android 实际会打开哪个应用。</string>
-    <string name="test_link_placeholder">https://youtu.be/…</string>
     <string name="test_link_check">检查处理应用</string>
     <string name="test_link_default_handler">默认处理应用</string>
     <string name="test_link_no_handler">没有已安装的应用可处理此网址。</string>
@@ -204,4 +202,10 @@
     <string name="theme_dark">深色</string>
     <string name="theme_light">浅色</string>
     <string name="theme_system">跟随系统</string>
+
+    <string name="settings_shell_logs_toggle_title">启用命令日志</string>
+    <string name="settings_shell_logs_toggle_subtitle">在内存中记录已执行的系统命令</string>
+    <string name="settings_view_shell_logs">查看命令日志</string>
+    <string name="detail_empty_pane_title">选择应用</string>
+    <string name="detail_empty_pane_subtitle">从列表中选择一个应用以查看和管理其支持的链接。</string>
 </resources>

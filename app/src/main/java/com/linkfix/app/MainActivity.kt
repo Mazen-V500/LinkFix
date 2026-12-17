@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -31,11 +32,29 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -45,12 +64,15 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
@@ -63,6 +85,7 @@ import com.linkfix.app.ui.LinkFixViewModel
 import com.linkfix.app.ui.components.CrashReportDialog
 import com.linkfix.app.ui.components.DomainAppsSheet
 import com.linkfix.app.ui.components.ImportSummaryDialog
+import com.linkfix.app.ui.components.LinkFixBrandMark
 import com.linkfix.app.ui.components.ShellLogsDialog
 import com.linkfix.app.ui.components.TestLinkBottomSheet
 import com.linkfix.app.ui.components.copyToClipboard
@@ -71,6 +94,7 @@ import com.linkfix.app.ui.screens.AppListScreen
 import com.linkfix.app.ui.screens.SettingsScreen
 import com.linkfix.app.ui.screens.ShizukuSetupScreen
 import com.linkfix.app.ui.theme.LinkFixTheme
+import com.linkfix.app.ui.theme.WindowWidthClass
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -78,6 +102,7 @@ import java.time.format.DateTimeFormatter
 private sealed interface AppRoute {
     data object Setup : AppRoute
     data object Home : AppRoute
+    data object TwoPane : AppRoute
     data class Detail(val packageName: String) : AppRoute
     data object Settings : AppRoute
 }
@@ -176,116 +201,130 @@ private fun LinkFixApp(
         }
     }
 
-    val shizukuReady = state.shizukuStatus is ShizukuStatus.Ready
-    val selectedPkg = state.selectedApp?.packageName
-    val route = when {
-        state.showSettings -> AppRoute.Settings
-        !shizukuReady -> AppRoute.Setup
-        selectedPkg != null -> AppRoute.Detail(selectedPkg)
-        else -> AppRoute.Home
-    }
-    val canNavigateBack = route is AppRoute.Settings || route is AppRoute.Detail
-
-    var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
-    var predictiveBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
-
-    LaunchedEffect(route) {
-        predictiveBackProgress = 0f
-    }
-
-    PredictiveBackHandler(enabled = canNavigateBack) { progressFlow ->
-        try {
-            progressFlow.collect { event ->
-                predictiveBackProgress = event.progress.coerceIn(0f, 1f)
-                predictiveBackEdge = event.swipeEdge
-            }
-            predictiveBackProgress = 0f
-            when (route) {
-                is AppRoute.Settings -> viewModel.closeSettings()
-                is AppRoute.Detail -> viewModel.closeAppDetail()
-                AppRoute.Home, AppRoute.Setup -> Unit
-            }
-        } catch (_: CancellationException) {
-            predictiveBackProgress = 0f
-        }
-    }
-
-    state.lastCrashTrace?.let { trace ->
-        CrashReportDialog(
-            trace = trace,
-            onCopyAndDismiss = {
-                copyToClipboard(context, "LinkFix Crash", trace)
-                viewModel.dismissCrashReport()
-            },
-            onDismiss = viewModel::dismissCrashReport
-        )
-    }
-
-    if (state.showLogsDialog) {
-        ShellLogsDialog(
-            logs = state.commandLogs,
-            onCopy = { allLogs ->
-                copyToClipboard(context, "LinkFix Logs", allLogs)
-                viewModel.setShowLogsDialog(false)
-                viewModel.showMessage(copiedLogsMsg)
-            },
-            onClear = {
-                viewModel.clearLogs()
-                viewModel.setShowLogsDialog(false)
-            },
-            onDismiss = { viewModel.setShowLogsDialog(false) }
-        )
-    }
-
-    if (state.showTestLinkSheet) {
-        TestLinkBottomSheet(
-            input = state.testLinkInput,
-            isLoading = state.isTestingLink,
-            result = state.testLinkResult,
-            error = state.testLinkError,
-            canInspectPackages = shizukuReady,
-            onInputChange = viewModel::updateTestLinkInput,
-            onRunTest = { viewModel.runTestLink() },
-            onInspectPackage = { pkg -> viewModel.inspectAndOpenPackage(pkg) },
-            onDismiss = viewModel::closeTestLinkSheet
-        )
-    }
-
-    state.inspectedDomain?.let { domainKey ->
-        val claims = state.claimsByDomain[domainKey].orEmpty()
-        if (claims.isNotEmpty()) {
-            DomainAppsSheet(
-                domain = claims.first().domain,
-                claims = claims,
-                preferredPackageName = (route as? AppRoute.Detail)?.packageName,
-                isBusy = state.isActionRunning,
-                canMutate = shizukuReady,
-                onOpenApp = viewModel::openApp,
-                onAssignDomain = viewModel::assignDomainToApp,
-                onDismiss = viewModel::closeDomainSheet
-            )
-        }
-    }
-
-    state.importSummary?.let { summary ->
-        ImportSummaryDialog(
-            summary = summary,
-            onDismiss = viewModel::dismissImportSummary
-        )
-    }
-
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
+        val widthClass = WindowWidthClass.fromWidthDp(maxWidth.value.toInt())
+        val listPaneWidth = (maxWidth * 0.40f).coerceIn(340.dp, 460.dp)
+        val shizukuReady = state.shizukuStatus is ShizukuStatus.Ready
+        val selectedPkg = state.selectedApp?.packageName
+        val isTwoPane = widthClass == WindowWidthClass.EXPANDED && shizukuReady && !state.showSettings
+        val route = when {
+            state.showSettings -> AppRoute.Settings
+            !shizukuReady -> AppRoute.Setup
+            isTwoPane -> AppRoute.TwoPane
+            selectedPkg != null -> AppRoute.Detail(selectedPkg)
+            else -> AppRoute.Home
+        }
+        val canNavigateBack = route is AppRoute.Settings || route is AppRoute.Detail
+
+        var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
+        var predictiveBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+
+        LaunchedEffect(route) {
+            predictiveBackProgress = 0f
+        }
+
+        PredictiveBackHandler(enabled = canNavigateBack) { progressFlow ->
+            try {
+                progressFlow.collect { event ->
+                    predictiveBackProgress = event.progress.coerceIn(0f, 1f)
+                    predictiveBackEdge = event.swipeEdge
+                }
+                predictiveBackProgress = 0f
+                when (route) {
+                    is AppRoute.Settings -> viewModel.closeSettings()
+                    is AppRoute.Detail -> viewModel.closeAppDetail()
+                    AppRoute.Home, AppRoute.TwoPane, AppRoute.Setup -> Unit
+                }
+            } catch (_: CancellationException) {
+                predictiveBackProgress = 0f
+            }
+        }
+
+        state.lastCrashTrace?.let { trace ->
+            CrashReportDialog(
+                trace = trace,
+                onCopyAndDismiss = {
+                    copyToClipboard(context, "LinkFix Crash", trace)
+                    viewModel.dismissCrashReport()
+                },
+                onDismiss = viewModel::dismissCrashReport
+            )
+        }
+
+        if (state.showLogsDialog && state.preferences.shellLogsEnabled) {
+            ShellLogsDialog(
+                logs = state.commandLogs,
+                onCopy = { allLogs ->
+                    copyToClipboard(context, "LinkFix Logs", allLogs)
+                    viewModel.setShowLogsDialog(false)
+                    viewModel.showMessage(copiedLogsMsg)
+                },
+                onClear = {
+                    viewModel.clearLogs()
+                    viewModel.setShowLogsDialog(false)
+                },
+                onDismiss = { viewModel.setShowLogsDialog(false) }
+            )
+        }
+
+        if (state.showTestLinkSheet) {
+            TestLinkBottomSheet(
+                input = state.testLinkInput,
+                isLoading = state.isTestingLink,
+                result = state.testLinkResult,
+                error = state.testLinkError,
+                canInspectPackages = shizukuReady,
+                onInputChange = viewModel::updateTestLinkInput,
+                onRunTest = { viewModel.runTestLink() },
+                onInspectPackage = { pkg -> viewModel.inspectAndOpenPackage(pkg) },
+                onDismiss = viewModel::closeTestLinkSheet
+            )
+        }
+
+        state.inspectedDomain?.let { domainKey ->
+            val claims = state.claimsByDomain[domainKey].orEmpty()
+            if (claims.isNotEmpty()) {
+                DomainAppsSheet(
+                    domain = claims.first().domain,
+                    claims = claims,
+                    preferredPackageName = if (route is AppRoute.Detail || route is AppRoute.TwoPane) {
+                        selectedPkg
+                    } else {
+                        null
+                    },
+                    isBusy = state.isActionRunning,
+                    canMutate = shizukuReady,
+                    onOpenApp = viewModel::openApp,
+                    onAssignDomain = viewModel::assignDomainToApp,
+                    onDismiss = viewModel::closeDomainSheet
+                )
+            }
+        }
+
+        state.importSummary?.let { summary ->
+            ImportSummaryDialog(
+                summary = summary,
+                onDismiss = viewModel::dismissImportSummary
+            )
+        }
+
         AnimatedContent(
             targetState = route,
             transitionSpec = {
-                val isRootToChild = (initialState is AppRoute.Home || initialState is AppRoute.Setup) &&
-                    (targetState is AppRoute.Detail || targetState is AppRoute.Settings)
-                val isChildToRoot = (initialState is AppRoute.Detail || initialState is AppRoute.Settings) &&
-                    (targetState is AppRoute.Home || targetState is AppRoute.Setup)
+                val isRootToChild = (
+                    initialState is AppRoute.Home ||
+                        initialState is AppRoute.TwoPane ||
+                        initialState is AppRoute.Setup
+                    ) && (targetState is AppRoute.Detail || targetState is AppRoute.Settings)
+                val isChildToRoot = (initialState is AppRoute.Detail || initialState is AppRoute.Settings) && (
+                    targetState is AppRoute.Home ||
+                        targetState is AppRoute.TwoPane ||
+                        targetState is AppRoute.Setup
+                    )
                 val dir = if (isRtl) -1 else 1
                 when {
                     isRootToChild -> {
@@ -346,8 +385,104 @@ private fun LinkFixApp(
                         onInspectDomain = viewModel::openDomainSheet,
                         onRefresh = { viewModel.refreshApps(isPullToRefresh = true) },
                         onOpenTestLink = { viewModel.openTestLinkSheet() },
-                        onOpenSettings = viewModel::openSettings
+                        onOpenSettings = viewModel::openSettings,
+                        useGrid = widthClass == WindowWidthClass.MEDIUM,
+                        horizontalPadding = widthClass.horizontalPadding
                     )
+
+                    AppRoute.TwoPane -> {
+                        val startInsets = WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Start
+                        )
+                        val endInsets = WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.End
+                        )
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(listPaneWidth)
+                                        .fillMaxHeight()
+                                ) {
+                                    AppListScreen(
+                                        state = state,
+                                        snackbarHostState = snackbarHostState,
+                                        onSearchChange = viewModel::updateSearch,
+                                        onFilterSelect = viewModel::selectFilter,
+                                        onAppClick = viewModel::openApp,
+                                        onInspectDirectPackage = viewModel::inspectAndOpenPackage,
+                                        onInspectDomain = viewModel::openDomainSheet,
+                                        onRefresh = { viewModel.refreshApps(isPullToRefresh = true) },
+                                        onOpenTestLink = { viewModel.openTestLinkSheet() },
+                                        onOpenSettings = viewModel::openSettings,
+                                        useGrid = false,
+                                        horizontalPadding = 16.dp,
+                                        selectedPackageName = selectedPkg,
+                                        contentWindowInsets = startInsets,
+                                        showSnackbarHost = false
+                                    )
+                                }
+                                VerticalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    Crossfade(
+                                        targetState = selectedPkg,
+                                        label = "two_pane_detail"
+                                    ) { pkg ->
+                                        val selected = pkg?.let { p ->
+                                            state.apps.find { it.packageName == p }
+                                        }
+                                        if (selected != null) {
+                                            AppDetailScreen(
+                                                app = selected,
+                                                conflicts = state.conflictsByPackage[selected.packageName].orEmpty(),
+                                                claimsByDomain = state.claimsByDomain,
+                                                isBusy = state.isActionRunning,
+                                                snackbarHostState = snackbarHostState,
+                                                onBack = viewModel::closeAppDetail,
+                                                onToggleLinkHandling = {
+                                                    viewModel.toggleLinkHandling(selected, it)
+                                                },
+                                                onToggleDomain = { domain, checked ->
+                                                    viewModel.toggleSingleDomain(selected, domain, checked)
+                                                },
+                                                onInspectDomain = viewModel::openDomainSheet,
+                                                onEnableAll = { viewModel.enableAllDomains(selected) },
+                                                onForceApprove = { viewModel.forceApprove(selected) },
+                                                onResolveConflicts = {
+                                                    viewModel.resolveConflictsAndApprove(selected)
+                                                },
+                                                onReVerify = { viewModel.reVerifyLinks(selected) },
+                                                onReset = { viewModel.resetLinks(selected) },
+                                                onLaunchFailed = { viewModel.showMessage(launchFailedMsg) },
+                                                widthClass = WindowWidthClass.MEDIUM,
+                                                showBackButton = false,
+                                                contentWindowInsets = endInsets,
+                                                showSnackbarHost = false
+                                            )
+                                        } else {
+                                            DetailEmptyPane(contentWindowInsets = endInsets)
+                                        }
+                                    }
+                                }
+                            }
+                            SnackbarHost(
+                                hostState = snackbarHostState,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .windowInsetsPadding(
+                                        WindowInsets.safeDrawing.only(
+                                            WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                                        )
+                                    )
+                            )
+                        }
+                    }
 
                     is AppRoute.Detail -> {
                         val selected = state.apps.find { it.packageName == target.packageName }
@@ -369,7 +504,8 @@ private fun LinkFixApp(
                                 onResolveConflicts = { viewModel.resolveConflictsAndApprove(selected) },
                                 onReVerify = { viewModel.reVerifyLinks(selected) },
                                 onReset = { viewModel.resetLinks(selected) },
-                                onLaunchFailed = { viewModel.showMessage(launchFailedMsg) }
+                                onLaunchFailed = { viewModel.showMessage(launchFailedMsg) },
+                                widthClass = widthClass
                             )
                         }
                     }
@@ -385,6 +521,7 @@ private fun LinkFixApp(
                         onBack = viewModel::closeSettings,
                         onSelectTheme = viewModel::setThemeMode,
                         onToggleDynamicColor = viewModel::setDynamicColor,
+                        onToggleShellLogs = viewModel::setShellLogsEnabled,
                         onSelectLanguage = { language ->
                             val locales = if (language == AppLanguage.SYSTEM) {
                                 LocaleListCompat.getEmptyLocaleList()
@@ -400,10 +537,48 @@ private fun LinkFixApp(
                         onImportBackup = {
                             importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                         },
-                        onOpenLogs = { viewModel.setShowLogsDialog(true) }
+                        onOpenLogs = { viewModel.setShowLogsDialog(true) },
+                        widthClass = widthClass
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DetailEmptyPane(contentWindowInsets: WindowInsets) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .windowInsetsPadding(contentWindowInsets)
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 360.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            LinkFixBrandMark(
+                size = 56.dp,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.detail_empty_pane_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.detail_empty_pane_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
