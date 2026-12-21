@@ -6,7 +6,7 @@ Only the latest release of **LinkFix** receives security fixes.
 
 | Version | Supported |
 | ------- | --------- |
-| Latest release (`v1.5.x`) | Yes |
+| Latest release | Yes |
 | Older releases | No |
 
 ## Threat Model & Architectural Safeguards
@@ -23,10 +23,12 @@ LinkFix operates with Shizuku (ADB shell) privileges and is designed around leas
 If you discover a security vulnerability (for example, an argument-injection bypass, privilege escalation via Shizuku IPC, unsafe intent dispatch, or backup parser flaw):
 
 1. **Do not open a public GitHub issue** with exploit details.
-2. Report privately via [GitHub Security Advisories](https://github.com/Mazen-V500/LinkFix/security/advisories/new) or contact <picture><source media="(prefers-color-scheme: dark)" srcset="assets/mazen-logo-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="assets/mazen-logo-light.svg" /><img src="assets/mazen-logo-light.svg" height="15" valign="middle" alt="Mazen logo" /></picture> **Mazen (`Mazen-V500`)** directly through GitHub.
+2. Report privately via [GitHub Security Advisories](https://github.com/Mazen-V500/LinkFix/security/advisories/new) (**Security → Report a vulnerability**).
 3. Include:
    - Affected LinkFix version and Android version / OEM skin.
    - Minimal reproduction steps or proof-of-concept input.
    - Impact assessment and any suggested remediation.
 
-We aim to acknowledge reports within 72 hours and publish a fix and advisory promptly once verified.
+Reports are reviewed and acknowledged as soon as possible, with fixes and advisories published promptly once verified.
+
+Maintained by <picture><source media="(prefers-color-scheme: dark)" srcset="assets/mazen-logo-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="assets/mazen-logo-light.svg" /><img src="assets/mazen-logo-light.svg" height="16" valign="middle" alt="Mazen logo" /></picture> **Mazen (`Mazen-V500`)**.
