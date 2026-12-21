@@ -85,6 +85,12 @@ cd LinkFix
 ./gradlew assembleDebug
 ```
 
+To run the full unit test, Robolectric Compose UI test, static analysis, and lint suite:
+
+```bash
+./gradlew testDebugUnitTest detekt lintDebug
+```
+
 To build a signed Release APK locally, supply keystore credentials via environment variables:
 
 ```bash
@@ -95,23 +101,34 @@ KEY_PASSWORD="..." \
 ./gradlew assembleRelease
 ```
 
+### Verifying Release Checksums (SHA-256)
+
+Every official GitHub Release ships a matching `.sha256` checksum file alongside the signed Release APK. Verify integrity before installing:
+
+```bash
+sha256sum -c LinkFix-*-release.apk.sha256
+```
+
 ---
 
 ## Security & Architecture
 
 - **Strict `argv` Allowlist (Zero `sh -c`):** Every `pm` and `dumpsys` invocation is executed directly as an `argv` array and verified against strict package, domain, user ID, and URL allowlists in `InputValidator` across both the app process and the privileged `ShellUserService` AIDL boundary.
-- **Privacy First:** Zero `INTERNET` permission, zero trackers, zero ads, and zero analytics. Optional in-memory shell command logging is disabled by default.
+- **Privacy First:** Zero `INTERNET` permission, zero trackers, zero ads, zero analytics, `allowBackup="false"` with explicit Android 12+ `data_extraction_rules`, and optional in-memory shell command logging disabled by default.
 - **Lean Pure-Kotlin Core:** Built with Kotlin, Jetpack Compose, and R8 minification/resource shrinking with no unnecessary native `.so` bloat.
+- **Security Reporting & Contributing:** See [SECURITY.md](SECURITY.md) for responsible disclosure, [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidelines, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party dependency licenses.
 
 ---
 
 ## Credits
 
-- Created by **Mazen_v500**.
+- Created by <picture><source media="(prefers-color-scheme: dark)" srcset="assets/mazen-logo-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="assets/mazen-logo-light.svg" /><img src="assets/mazen-logo-light.svg" height="16" valign="middle" alt="Mazen logo" /></picture> **Mazen (`Mazen-V500`)**.
 - Powered by **[Shizuku](https://github.com/RikkaApps/Shizuku)** by **RikkaApps**.
 
 ---
 
 ## License
 
-LinkFix is free software licensed under the **GNU General Public License v3.0 (GPLv3)** — see [LICENSE](LICENSE) for full terms.
+Copyright (C) 2026 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/mazen-logo-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="assets/mazen-logo-light.svg" /><img src="assets/mazen-logo-light.svg" height="15" valign="middle" alt="Mazen logo" /></picture> **Mazen (`Mazen-V500`)**
+
+LinkFix is free software licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE) for full terms and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for dependency licenses.

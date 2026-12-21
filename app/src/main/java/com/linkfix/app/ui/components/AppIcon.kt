@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -14,6 +14,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import androidx.core.graphics.createBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -146,6 +148,24 @@ fun LinkFixBrandMark(
     )
 }
 
+/**
+ * Creator personal brand emblem (`Mazen` / `Mazen-V500`), tinted dynamically
+ * with Material 3 theme tokens so it stays crisp in Light, Dark, and Dynamic Color.
+ */
+@Composable
+fun MazenBrandMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 16.dp,
+    tint: Color = LocalContentColor.current
+) {
+    Icon(
+        painter = painterResource(R.drawable.ic_mazen_logo),
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier.size(size)
+    )
+}
+
 @Composable
 fun StatusPill(
     text: String,
@@ -239,7 +259,7 @@ private fun Drawable.toImageBitmap(targetPx: Int): ImageBitmap {
     if (this is BitmapDrawable && bitmap != null && !bitmap.isRecycled) {
         return bitmap.asImageBitmap()
     }
-    val bmp = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
     setBounds(0, 0, canvas.width, canvas.height)
     draw(canvas)

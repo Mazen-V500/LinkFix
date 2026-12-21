@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -15,7 +15,7 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -141,7 +141,7 @@ internal fun resolveFullActivityClassName(packageName: String, activityName: Str
 fun openExternalHttpUrl(context: Context, rawUrl: String): Boolean {
     val safeUrl = InputValidator.normalizeAndValidateHttpUrl(rawUrl) ?: return false
     return runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
+        val intent = Intent(Intent.ACTION_VIEW, safeUrl.toUri()).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -164,7 +164,7 @@ fun openUrlInComponent(
 ): Boolean {
     val safeUrl = InputValidator.normalizeAndValidateHttpUrl(rawUrl) ?: return false
     if (!InputValidator.isValidPackageName(packageName)) return false
-    val uri = Uri.parse(safeUrl)
+    val uri = safeUrl.toUri()
 
     if (activityName.isNotBlank()) {
         val fullClass = resolveFullActivityClassName(packageName, activityName)
@@ -1095,7 +1095,12 @@ fun ShellLogsDialog(
     val allLogs = if (logs.isEmpty()) {
         stringResource(R.string.logs_empty)
     } else {
-        logs.joinToString("\n\n──────────\n\n")
+        val divider = """
+
+──────────
+
+"""
+        logs.joinToString(divider)
     }
 
     AlertDialog(

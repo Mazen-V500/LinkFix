@@ -1,0 +1,59 @@
+name: Bug Report
+description: Report a crash, link-routing bug, or UI issue in LinkFix
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please include exact device and OEM details — App Links behavior varies significantly across AOSP, MagicOS, One UI, and HyperOS.
+
+  - type: input
+    id: linkfix_version
+    attributes:
+      label: LinkFix Version
+      placeholder: "e.g., v1.5.3 (19)"
+    validations:
+      required: true
+
+  - type: input
+    id: device_os
+    attributes:
+      label: Device, Android Version & OEM Skin
+      placeholder: "e.g., HONOR Magic 7 Pro, Android 17 / MagicOS 11"
+    validations:
+      required: true
+
+  - type: input
+    id: shizuku_version
+    attributes:
+      label: Shizuku / Sui Version & Mode
+      placeholder: "e.g., Shizuku v13.5.4 (Wireless Debugging) or Sui"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: Clearly describe the bug, affected package(s) or domain(s), and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open LinkFix and select ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Optional Shell Logs / Test Link Output
+      description: If helpful, enable Shell logs in Settings -> Diagnostics or paste redacted `pm get-app-links` / Test link output. Do not include personal tokens or private URLs.
+      render: text

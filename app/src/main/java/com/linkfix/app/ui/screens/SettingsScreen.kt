@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -100,6 +100,7 @@ import com.linkfix.app.ui.components.LINKFIX_RELEASES_URL
 import com.linkfix.app.ui.components.LINKFIX_REPO_URL
 import com.linkfix.app.ui.components.LinkFixBrandMark
 import com.linkfix.app.ui.components.LtrContent
+import com.linkfix.app.ui.components.MazenBrandMark
 import com.linkfix.app.ui.components.SHIZUKU_REPO_URL
 import com.linkfix.app.ui.components.launchPackage
 import com.linkfix.app.ui.components.openExternalHttpUrl
@@ -457,11 +458,22 @@ fun SettingsScreen(
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.about_credit),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                MazenBrandMark(
+                                    size = 15.dp,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = stringResource(R.string.about_credit),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                     SettingsDivider(startPadding = 16.dp)
@@ -489,6 +501,7 @@ fun SettingsScreen(
                         title = stringResource(R.string.about_github_repo),
                         subtitle = "Mazen-V500/LinkFix",
                         forceLtrSubtitle = true,
+                        showMazenSubtitleLogo = true,
                         isExternal = true,
                         onClick = {
                             if (!openExternalHttpUrl(context, LINKFIX_REPO_URL)) {
@@ -554,6 +567,7 @@ private fun SettingsActionRow(
     subtitle: String? = null,
     enabled: Boolean = true,
     forceLtrSubtitle: Boolean = false,
+    showMazenSubtitleLogo: Boolean = false,
     isExternal: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -583,13 +597,24 @@ private fun SettingsActionRow(
                 val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
                 if (forceLtrSubtitle) {
                     LtrContent {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = subtitleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (showMazenSubtitleLogo) {
+                                MazenBrandMark(
+                                    size = 14.dp,
+                                    tint = subtitleColor
+                                )
+                            }
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = subtitleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 } else {
                     Text(

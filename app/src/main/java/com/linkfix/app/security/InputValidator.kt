@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -36,7 +36,17 @@ object InputValidator {
     private const val CATEGORY_BROWSABLE = "android.intent.category.BROWSABLE"
 
     fun containsControlChars(value: String): Boolean {
-        return value.any { it.code < 0x20 || it.code == 0x7F }
+        return value.any { ch ->
+            val code = ch.code
+            code < 0x20 ||
+                code in 0x7F..0x9F ||
+                code == 0x2028 ||
+                code == 0x2029 ||
+                code == 0x200E ||
+                code == 0x200F ||
+                code in 0x202A..0x202E ||
+                code in 0x2066..0x2069
+        }
     }
 
     fun isValidUserId(value: String): Boolean {
@@ -57,7 +67,8 @@ object InputValidator {
     /**
      * Validates a DNS host name. When [allowWildcard] is false (required for all
      * `pm` mutations and JSON backup restoration), leading `*.` is rejected.
-     * Special tokens like `all` or leading hyphens like `--all` are rejected.
+     * Special tokens like `all`, leading hyphens like `--all`, and numeric IPv4 literals
+     * (all-digit top-level labels) are rejected.
      */
     fun isValidDomain(value: String, allowWildcard: Boolean = false): Boolean {
         if (value.isEmpty() || containsControlChars(value)) return false
@@ -73,20 +84,23 @@ object InputValidator {
         if (!host.contains('.') || host.startsWith('.') || host.endsWith('.')) return false
 
         val labels = host.split('.')
-        return labels.size >= 2 && labels.all { it.length in 1..63 && domainLabelRegex.matches(it) }
+        if (labels.size < 2) return false
+        val tld = labels.last()
+        if (tld.length < 2 || tld.all { it.isDigit() }) return false
+        return labels.all { it.length in 1..63 && domainLabelRegex.matches(it) }
     }
 
     /**
      * Validates and normalizes an external HTTP/HTTPS URL for link testing and launching.
-     * Non-web schemes (`file:`, `content:`, `intent:`, `javascript:`, etc.) and userinfo
-     * authorities (`user@host`) are rejected. Only the scheme and host are lowercased so
-     * Android's case-sensitive IntentFilter matching works reliably, while the exact path,
-     * query string, and fragment are preserved verbatim.
+     * Non-web schemes (`file:`, `content:`, `intent:`, `javascript:`, etc.), backslashes,
+     * control/bidi-override characters, and userinfo authorities (`user@host`) are rejected.
+     * Only the scheme and host are lowercased so Android's case-sensitive IntentFilter matching
+     * works reliably, while the exact path, query string, and fragment are preserved verbatim.
      */
     fun normalizeAndValidateHttpUrl(raw: String): String? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty() || trimmed.length > MAX_URL_LENGTH) return null
-        if (trimmed.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F }) return null
+        if (containsControlChars(trimmed) || trimmed.any { it.isWhitespace() || it == '\\' }) return null
         if (trimmed.startsWith("-")) return null
 
         val scheme: String
@@ -173,84 +187,73 @@ object InputValidator {
     }
 
     private fun isAllowedPmCommand(args: Array<String>): Boolean {
-        return when {
-            // pm list packages -3 --user <uid>
-            args.size == 6 &&
-                args[1] == "list" &&
-                args[2] == "packages" &&
-                args[3] == "-3" &&
-                args[4] == "--user" &&
-                isValidUserId(args[5]) -> true
-
-            // pm get-app-links --user <uid>
-            args.size == 4 &&
-                args[1] == "get-app-links" &&
-                args[2] == "--user" &&
-                isValidUserId(args[3]) -> true
-
-            // pm get-app-links --user <uid> <pkg>
-            args.size == 5 &&
-                args[1] == "get-app-links" &&
-                args[2] == "--user" &&
-                isValidUserId(args[3]) &&
-                isValidPackageName(args[4]) -> true
-
-            // pm set-app-links-allowed --user <uid> --package <pkg> <true|false>
-            args.size == 7 &&
-                args[1] == "set-app-links-allowed" &&
-                args[2] == "--user" &&
-                isValidUserId(args[3]) &&
-                args[4] == "--package" &&
-                isValidPackageName(args[5]) &&
-                args[6] in allowedBooleans -> true
-
-            // pm set-app-links --package <pkg> <0|1|2|3> <all|domain>
-            args.size == 6 &&
-                args[1] == "set-app-links" &&
-                args[2] == "--package" &&
-                isValidPackageName(args[3]) &&
-                args[4] in allowedAppLinkStates &&
-                (args[5] == "all" || isValidDomain(args[5], allowWildcard = false)) -> true
-
-            // pm set-app-links-user-selection --user <uid> --package <pkg> <true|false> <domain>
-            args.size == 8 &&
-                args[1] == "set-app-links-user-selection" &&
-                args[2] == "--user" &&
-                isValidUserId(args[3]) &&
-                args[4] == "--package" &&
-                isValidPackageName(args[5]) &&
-                args[6] in allowedBooleans &&
-                isValidDomain(args[7], allowWildcard = false) -> true
-
-            // pm reset-app-links <pkg>
-            args.size == 3 &&
-                args[1] == "reset-app-links" &&
-                isValidPackageName(args[2]) -> true
-
-            // pm verify-app-links --re-verify <pkg>
-            args.size == 4 &&
-                args[1] == "verify-app-links" &&
-                args[2] == "--re-verify" &&
-                isValidPackageName(args[3]) -> true
-
-            // pm resolve-activity / query-activities --brief --user <uid>
-            //   -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d <url>
-            args.size == 11 &&
-                (args[1] == "resolve-activity" || args[1] == "query-activities") &&
-                args[2] == "--brief" &&
-                args[3] == "--user" &&
-                isValidUserId(args[4]) &&
-                args[5] == "-a" &&
-                args[6] == ACTION_VIEW &&
-                args[7] == "-c" &&
-                args[8] == CATEGORY_BROWSABLE &&
-                args[9] == "-d" &&
-                normalizeAndValidateHttpUrl(args[10]).let { normalized ->
-                    normalized != null && (normalized == args[10] || normalized == "${args[10]}/")
-                } -> true
-
+        val subcommand = args.getOrNull(1) ?: return false
+        return when (subcommand) {
+            "list" -> isAllowedPmList(args)
+            "get-app-links" -> isAllowedPmGetAppLinks(args)
+            "set-app-links-allowed" -> isAllowedPmSetAllowed(args)
+            "set-app-links" -> isAllowedPmSetState(args)
+            "set-app-links-user-selection" -> isAllowedPmSetUserSelection(args)
+            "reset-app-links" -> args.size == 3 && isValidPackageName(args[2])
+            "verify-app-links" -> args.size == 4 && args[2] == "--re-verify" && isValidPackageName(args[3])
+            "resolve-activity", "query-activities" -> isAllowedPmActivityQuery(args)
             else -> false
         }
+    }
+
+    private fun isAllowedPmList(args: Array<String>): Boolean {
+        return args.size == 6 &&
+            args[2] == "packages" &&
+            args[3] == "-3" &&
+            args[4] == "--user" &&
+            isValidUserId(args[5])
+    }
+
+    private fun isAllowedPmGetAppLinks(args: Array<String>): Boolean {
+        if (args.size !in 4..5 || args[2] != "--user" || !isValidUserId(args[3])) return false
+        return args.size == 4 || isValidPackageName(args[4])
+    }
+
+    private fun isAllowedPmSetAllowed(args: Array<String>): Boolean {
+        return args.size == 7 &&
+            args[2] == "--user" &&
+            isValidUserId(args[3]) &&
+            args[4] == "--package" &&
+            isValidPackageName(args[5]) &&
+            args[6] in allowedBooleans
+    }
+
+    private fun isAllowedPmSetState(args: Array<String>): Boolean {
+        return args.size == 6 &&
+            args[2] == "--package" &&
+            isValidPackageName(args[3]) &&
+            args[4] in allowedAppLinkStates &&
+            (args[5] == "all" || isValidDomain(args[5], allowWildcard = false))
+    }
+
+    private fun isAllowedPmSetUserSelection(args: Array<String>): Boolean {
+        return args.size == 8 &&
+            args[2] == "--user" &&
+            isValidUserId(args[3]) &&
+            args[4] == "--package" &&
+            isValidPackageName(args[5]) &&
+            args[6] in allowedBooleans &&
+            isValidDomain(args[7], allowWildcard = false)
+    }
+
+    private fun isAllowedPmActivityQuery(args: Array<String>): Boolean {
+        if (args.size != 11) return false
+        val validFlags = args[2] == "--brief" &&
+            args[3] == "--user" &&
+            isValidUserId(args[4]) &&
+            args[5] == "-a" &&
+            args[6] == ACTION_VIEW &&
+            args[7] == "-c" &&
+            args[8] == CATEGORY_BROWSABLE &&
+            args[9] == "-d"
+        if (!validFlags) return false
+        val normalized = normalizeAndValidateHttpUrl(args[10]) ?: return false
+        return normalized == args[10] || normalized == "${args[10]}/"
     }
 
     private fun isAllowedDumpsysCommand(args: Array<String>): Boolean {

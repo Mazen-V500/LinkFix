@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -56,10 +56,10 @@ data class ShellResult(
 ) {
     companion object {
         private val MUTATION_ERROR_LINE = Regex(
-            "^(?:Error\\b|Failure\\b|Exception\\b|SecurityException\\b|IllegalArgumentException\\b|" +
-                "IllegalStateException\\b|Unknown package\\b|Unknown command\\b|Unknown option\\b|" +
-                "Invalid\\s+(?:state|user|package|domain|option|argument)\\b|" +
-                "Not allowed\\b|Permission denial\\b|Failed to\\b|Usage:)",
+            """^(?:Error\b|Failure\b|Exception\b|SecurityException\b|IllegalArgumentException\b|""" +
+                """IllegalStateException\b|Unknown package\b|Unknown command\b|Unknown option\b|""" +
+                """Invalid\s+(?:state|user|package|domain|option|argument)\b|""" +
+                """Not allowed\b|Permission denial\b|Failed to\b|Usage:)""",
             RegexOption.IGNORE_CASE
         )
     }
@@ -89,7 +89,7 @@ data class ShellResult(
 class ShizukuManager(
     private val context: Context,
     initialLoggingEnabled: Boolean = false
-) {
+) : ShellExecutor {
 
     companion object {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
@@ -107,10 +107,10 @@ class ShizukuManager(
     }
 
     private val _status = MutableStateFlow<ShizukuStatus>(ShizukuStatus.Checking)
-    val status: StateFlow<ShizukuStatus> = _status.asStateFlow()
+    override val status: StateFlow<ShizukuStatus> = _status.asStateFlow()
 
     private val _commandLogs = MutableStateFlow<List<String>>(emptyList())
-    val commandLogs: StateFlow<List<String>> = _commandLogs.asStateFlow()
+    override val commandLogs: StateFlow<List<String>> = _commandLogs.asStateFlow()
 
     @Volatile
     private var loggingEnabled: Boolean = initialLoggingEnabled
@@ -203,7 +203,7 @@ class ShizukuManager(
             }
         }
 
-    fun start() {
+    override fun start() {
         if (started) {
             refreshStatus()
             return
@@ -217,7 +217,7 @@ class ShizukuManager(
         refreshStatus()
     }
 
-    fun stop() {
+    override fun stop() {
         if (!started) return
         started = false
         runCatching {
@@ -228,18 +228,18 @@ class ShizukuManager(
         unbindShellService()
     }
 
-    fun setLoggingEnabled(enabled: Boolean) {
+    override fun setLoggingEnabled(enabled: Boolean) {
         loggingEnabled = enabled
         if (!enabled) {
             _commandLogs.value = emptyList()
         }
     }
 
-    fun clearLogs() {
+    override fun clearLogs() {
         _commandLogs.value = emptyList()
     }
 
-    fun appendLog(entry: String) {
+    override fun appendLog(entry: String) {
         if (!loggingEnabled) return
         _commandLogs.update { current -> (listOf(entry) + current).take(MAX_LOG_ENTRIES) }
     }
@@ -253,7 +253,7 @@ class ShizukuManager(
         }
     }
 
-    fun refreshStatus() {
+    override fun refreshStatus() {
         // Check binder reachability before checking the Shizuku package so Sui and
         // compatible Shizuku forks work without requiring moe.shizuku.privileged.api.
         val alive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
@@ -299,7 +299,7 @@ class ShizukuManager(
         }
     }
 
-    fun requestPermission() {
+    override fun requestPermission() {
         val alive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         if (!alive) {
             _status.value = ShizukuStatus.NotRunning
@@ -364,9 +364,9 @@ class ShizukuManager(
     /**
      * Executes an allowlisted command directly via argv (no `sh -c` shell interpreter).
      */
-    suspend fun runCommand(
+    override suspend fun runCommand(
         args: Array<String>,
-        recordLog: Boolean = true
+        recordLog: Boolean
     ): Result<ShellResult> = withContext(Dispatchers.IO) {
         val displayCmd = InputValidator.formatCommandForLog(args)
 

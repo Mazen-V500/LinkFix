@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -124,7 +124,7 @@ object BackupCodec {
             }
 
             val pkg = item.optString("packageName", "").trim()
-            if (!InputValidator.isValidPackageName(pkg) || !seenPackages.add(pkg)) {
+            if (!InputValidator.isValidPackageName(pkg) || pkg in seenPackages) {
                 invalidCount++
                 continue
             }
@@ -134,12 +134,14 @@ object BackupCodec {
                 continue
             }
 
+            seenPackages.add(pkg)
             val allowed = item.getBoolean("linkHandlingAllowed")
             val forceApproved = item.optBoolean("forceApproved", false)
 
             val enabled = parseDomainList(item.optJSONArray("enabledDomains"))
+            val enabledLower = enabled.mapTo(HashSet()) { it.lowercase(java.util.Locale.ROOT) }
             val disabled = parseDomainList(item.optJSONArray("disabledDomains"))
-                .filterNot { it in enabled }
+                .filterNot { it.lowercase(java.util.Locale.ROOT) in enabledLower }
 
             entries.add(
                 PackageBackupEntry(
@@ -167,7 +169,7 @@ object BackupCodec {
         val result = linkedSetOf<String>()
         for (i in 0 until limit) {
             val value = array.opt(i) as? String ?: continue
-            val clean = value.trim()
+            val clean = value.trim().lowercase(java.util.Locale.ROOT)
             if (InputValidator.isValidDomain(clean, allowWildcard = false)) {
                 result.add(clean)
             }

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -1300,6 +1300,9 @@ class CoreLogicTest {
         val readme = listOf(File("../README.md"), File("README.md")).first { it.isFile }
         val readmeText = readme.readText()
         assertFalse("Legacy credit found in README.md", legacyPattern.containsMatchIn(readmeText))
-        assertTrue("Missing Mazen_v500 attribution in README.md", readmeText.contains("Mazen_v500"))
+        assertTrue(
+            "Missing Mazen-V500 attribution in README.md",
+            readmeText.contains("Mazen-V500") || readmeText.contains("Mazen_v500")
+        )
     }
 }

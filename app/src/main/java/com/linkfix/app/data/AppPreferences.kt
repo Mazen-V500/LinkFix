@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -12,6 +12,7 @@ package com.linkfix.app.data
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.core.content.edit
 import com.linkfix.app.R
 import java.util.Locale
 
@@ -84,19 +85,19 @@ class AppPreferences(context: Context) {
     }
 
     fun setThemeMode(mode: ThemeMode) {
-        prefs.edit().putString(KEY_THEME_MODE, mode.storageKey).apply()
+        prefs.edit { putString(KEY_THEME_MODE, mode.storageKey) }
     }
 
     fun setDynamicColor(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_DYNAMIC_COLOR, enabled).apply()
+        prefs.edit { putBoolean(KEY_DYNAMIC_COLOR, enabled) }
     }
 
     fun setShellLogsEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SHELL_LOGS_ENABLED, enabled).apply()
+        prefs.edit { putBoolean(KEY_SHELL_LOGS_ENABLED, enabled) }
     }
 
     fun setOnboardingCompleted(completed: Boolean) {
-        prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, completed).apply()
+        prefs.edit { putBoolean(KEY_ONBOARDING_COMPLETED, completed) }
     }
 
     companion object {

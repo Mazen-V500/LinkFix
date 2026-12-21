@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -12,6 +12,7 @@ package com.linkfix.app
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.edit
 
 class LinkFixApplication : Application() {
 
@@ -26,10 +27,9 @@ class LinkFixApplication : Application() {
         }
 
         fun clearLastCrash(context: Context) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .remove(KEY_LAST_CRASH)
-                .apply()
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+                remove(KEY_LAST_CRASH)
+            }
         }
     }
 
@@ -42,10 +42,9 @@ class LinkFixApplication : Application() {
                     append("Thread: ").append(thread.name).append('\n')
                     append(throwable.stackTraceToString())
                 }.take(MAX_TRACE_CHARS)
-                getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit()
-                    .putString(KEY_LAST_CRASH, trace)
-                    .commit()
+                getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit(commit = true) {
+                    putString(KEY_LAST_CRASH, trace)
+                }
             }
             previousHandler?.uncaughtException(thread, throwable)
         }

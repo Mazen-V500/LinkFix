@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -32,6 +32,7 @@ import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.InstalledUserApp
 import com.linkfix.app.model.LinkTestResult
+import com.linkfix.app.shizuku.ShellExecutor
 import com.linkfix.app.shizuku.ShizukuManager
 import com.linkfix.app.shizuku.ShizukuStatus
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -44,9 +45,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 data class LinkFixUiState(
@@ -99,15 +103,29 @@ data class LinkFixUiState(
         )
 }
 
-class LinkFixViewModel(application: Application) : AndroidViewModel(application) {
+class LinkFixViewModel internal constructor(
+    application: Application,
+    private val shizukuManager: ShellExecutor,
+    private val preferences: AppPreferences = AppPreferences(application.applicationContext),
+    private val repository: AppLinksRepository = AppLinksRepository(application.applicationContext, shizukuManager)
+) : AndroidViewModel(application) {
+
+    constructor(application: Application) : this(
+        application = application,
+        shizukuManager = ShizukuManager(
+            application.applicationContext,
+            AppPreferences(application.applicationContext).read().shellLogsEnabled
+        )
+    )
 
     private val appContext = application.applicationContext
-    private val preferences = AppPreferences(appContext)
     private val initialPrefs = preferences.read()
-    private val shizukuManager = ShizukuManager(appContext, initialPrefs.shellLogsEnabled)
-    private val repository = AppLinksRepository(appContext, shizukuManager)
     private val refreshGeneration = AtomicLong(0L)
+    private val testLinkGeneration = AtomicLong(0L)
+    private val activeActionCount = AtomicInteger(0)
+    private val actionMutex = Mutex()
     private var refreshJob: Job? = null
+    private var testLinkJob: Job? = null
 
     private val internalState = MutableStateFlow(
         LinkFixUiState(
@@ -128,7 +146,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 isLoading = false,
                 isRefreshing = false,
-                isActionRunning = false,
+                isActionRunning = activeActionCount.get() > 0,
                 isTestingLink = false,
                 snackbarMessage = str(R.string.error_unexpected, detail)
             )
@@ -258,20 +276,24 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
 
     fun runTestLink(overrideUrl: String? = null) {
         val raw = (overrideUrl ?: internalState.value.testLinkInput).trim()
+        val generation = testLinkGeneration.incrementAndGet()
+        testLinkJob?.cancel()
         if (raw.isEmpty()) {
             internalState.update {
                 it.copy(
+                    isTestingLink = false,
                     testLinkResult = null,
                     testLinkError = str(R.string.error_invalid_url)
                 )
             }
             return
         }
-        viewModelScope.launch(safeHandler) {
+        testLinkJob = viewModelScope.launch(safeHandler) {
             internalState.update { it.copy(isTestingLink = true, testLinkError = null) }
             val knownApps = internalState.value.apps
             val result = runCatching { repository.testLink(raw, knownApps) }
                 .getOrElse { Result.failure(it) }
+            if (generation != testLinkGeneration.get()) return@launch
             result
                 .onSuccess { res ->
                     internalState.update {
@@ -322,51 +344,63 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend inline fun <T> withSerializedAction(crossinline block: suspend () -> T): T {
+        activeActionCount.incrementAndGet()
+        internalState.update { it.copy(isActionRunning = true) }
+        return try {
+            actionMutex.withLock { block() }
+        } finally {
+            val remaining = activeActionCount.decrementAndGet().coerceAtLeast(0)
+            if (remaining == 0) {
+                internalState.update { it.copy(isActionRunning = false) }
+            }
+        }
+    }
+
     fun inspectAndOpenPackage(packageName: String) {
         viewModelScope.launch(safeHandler) {
             internalState.update {
                 it.copy(
-                    isActionRunning = true,
                     showTestLinkSheet = false,
                     inspectedDomain = null
                 )
             }
-            val result = runCatching {
-                repository.inspectPackageDirectly(packageName, allowDumpsysFallback = true)
-            }.getOrElse { Result.failure(it) }
+            withSerializedAction {
+                val result = runCatching {
+                    repository.inspectPackageDirectly(packageName, allowDumpsysFallback = true)
+                }.getOrElse { Result.failure(it) }
 
-            result
-                .onSuccess { info ->
-                    internalState.update { state ->
-                        val merged = state.apps.filterNot { it.packageName == info.packageName } + info
-                        val conflicts = AppLinksParser.computeConflicts(merged)
-                        val claims = AppLinksParser.indexDomainClaims(merged)
-                        val sorted = AppLinksParser.sortAppsByPriority(
-                            apps = merged,
-                            conflictsByPackage = conflicts,
-                            prioritizeUserApps = true
-                        )
-                        state.copy(
-                            apps = sorted,
-                            conflictsByPackage = conflicts,
-                            claimsByDomain = claims,
-                            selectedPackageName = info.packageName,
-                            showSettings = false,
-                            isActionRunning = false
-                        )
-                    }
-                }
-                .onFailure { err ->
-                    internalState.update {
-                        it.copy(
-                            isActionRunning = false,
-                            snackbarMessage = str(
-                                R.string.error_inspect_package_failed,
-                                err.message ?: err.javaClass.simpleName
+                result
+                    .onSuccess { info ->
+                        internalState.update { state ->
+                            val merged = state.apps.filterNot { it.packageName == info.packageName } + info
+                            val conflicts = AppLinksParser.computeConflicts(merged)
+                            val claims = AppLinksParser.indexDomainClaims(merged)
+                            val sorted = AppLinksParser.sortAppsByPriority(
+                                apps = merged,
+                                conflictsByPackage = conflicts,
+                                prioritizeUserApps = true
                             )
-                        )
+                            state.copy(
+                                apps = sorted,
+                                conflictsByPackage = conflicts,
+                                claimsByDomain = claims,
+                                selectedPackageName = info.packageName,
+                                showSettings = false
+                            )
+                        }
                     }
-                }
+                    .onFailure { err ->
+                        internalState.update {
+                            it.copy(
+                                snackbarMessage = str(
+                                    R.string.error_inspect_package_failed,
+                                    err.message ?: err.javaClass.simpleName
+                                )
+                            )
+                        }
+                    }
+            }
         }
     }
 
@@ -409,7 +443,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                             showOnboarding = it.showOnboarding || shouldAutoShowOnboarding,
                             isLoading = false,
                             isRefreshing = false,
-                            isActionRunning = false
+                            isActionRunning = activeActionCount.get() > 0
                         )
                     }
                 }
@@ -418,7 +452,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                         it.copy(
                             isLoading = false,
                             isRefreshing = false,
-                            isActionRunning = false,
+                            isActionRunning = activeActionCount.get() > 0,
                             snackbarMessage = str(
                                 R.string.error_load_links_failed,
                                 err.message ?: err.javaClass.simpleName
@@ -430,106 +464,103 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun exportBackupToUri(uri: Uri) {
-        val currentApps = internalState.value.apps
         viewModelScope.launch(safeHandler) {
-            internalState.update { it.copy(isActionRunning = true) }
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val json = BackupCodec.encode(
-                        apps = currentApps,
-                        appVersion = BuildConfig.VERSION_NAME
-                    )
-                    val out = appContext.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IllegalStateException(str(R.string.error_open_file_failed))
-                    out.use { stream ->
-                        stream.write(json.toByteArray(Charsets.UTF_8))
-                        stream.flush()
-                    }
-                }
-            }
-            result
-                .onSuccess {
-                    internalState.update {
-                        it.copy(
-                            isActionRunning = false,
-                            snackbarMessage = str(R.string.msg_export_success)
+            withSerializedAction {
+                val currentApps = internalState.value.apps
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val json = BackupCodec.encode(
+                            apps = currentApps,
+                            appVersion = BuildConfig.VERSION_NAME
                         )
+                        val out = appContext.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IllegalStateException(str(R.string.error_open_file_failed))
+                        out.use { stream ->
+                            stream.write(json.toByteArray(Charsets.UTF_8))
+                            stream.flush()
+                        }
                     }
                 }
-                .onFailure { err ->
-                    internalState.update {
-                        it.copy(
-                            isActionRunning = false,
-                            snackbarMessage = str(
-                                R.string.error_export_failed,
-                                err.message ?: err.javaClass.simpleName
+                result
+                    .onSuccess {
+                        internalState.update {
+                            it.copy(snackbarMessage = str(R.string.msg_export_success))
+                        }
+                    }
+                    .onFailure { err ->
+                        internalState.update {
+                            it.copy(
+                                snackbarMessage = str(
+                                    R.string.error_export_failed,
+                                    err.message ?: err.javaClass.simpleName
+                                )
                             )
-                        )
+                        }
                     }
-                }
+            }
         }
     }
 
     fun importBackupFromUri(uri: Uri) {
         viewModelScope.launch(safeHandler) {
-            internalState.update { it.copy(isActionRunning = true) }
-            val readResult = withContext(Dispatchers.IO) {
-                runCatching {
-                    val input = appContext.contentResolver.openInputStream(uri)
-                        ?: throw IllegalStateException(str(R.string.error_open_file_failed))
-                    input.use { stream ->
-                        val buffer = ByteArray(8192)
-                        val baos = ByteArrayOutputStream()
-                        var total = 0
-                        while (true) {
-                            val read = stream.read(buffer)
-                            if (read <= 0) break
-                            total += read
-                            if (total > BackupCodec.MAX_BACKUP_BYTES) {
-                                throw IllegalArgumentException(str(R.string.error_backup_too_large))
+            var shouldRefresh = false
+            withSerializedAction {
+                val readResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val input = appContext.contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException(str(R.string.error_open_file_failed))
+                        input.use { stream ->
+                            val buffer = ByteArray(8192)
+                            val baos = ByteArrayOutputStream()
+                            var total = 0
+                            while (true) {
+                                val read = stream.read(buffer)
+                                if (read <= 0) break
+                                total += read
+                                if (total > BackupCodec.MAX_BACKUP_BYTES) {
+                                    throw IllegalArgumentException(str(R.string.error_backup_too_large))
+                                }
+                                baos.write(buffer, 0, read)
                             }
-                            baos.write(buffer, 0, read)
+                            baos.toString(Charsets.UTF_8.name())
                         }
-                        baos.toString(Charsets.UTF_8.name())
                     }
                 }
-            }
 
-            val rawJson = readResult.getOrElse { err ->
-                internalState.update {
-                    it.copy(
-                        isActionRunning = false,
-                        snackbarMessage = str(
-                            R.string.error_import_failed,
-                            err.message ?: err.javaClass.simpleName
-                        )
-                    )
-                }
-                return@launch
-            }
-
-            val importRes = repository.importBackup(rawJson)
-            importRes
-                .onSuccess { summary ->
+                val rawJson = readResult.getOrElse { err ->
                     internalState.update {
                         it.copy(
-                            isActionRunning = false,
-                            importSummary = summary
-                        )
-                    }
-                    refreshApps(isPullToRefresh = true)
-                }
-                .onFailure { err ->
-                    internalState.update {
-                        it.copy(
-                            isActionRunning = false,
                             snackbarMessage = str(
                                 R.string.error_import_failed,
                                 err.message ?: err.javaClass.simpleName
                             )
                         )
                     }
+                    return@withSerializedAction
                 }
+
+                val importRes = repository.importBackup(rawJson)
+                importRes
+                    .onSuccess { summary ->
+                        shouldRefresh = true
+                        internalState.update {
+                            it.copy(importSummary = summary)
+                        }
+                    }
+                    .onFailure { err ->
+                        internalState.update {
+                            it.copy(
+                                snackbarMessage = str(
+                                    R.string.error_import_failed,
+                                    err.message ?: err.javaClass.simpleName
+                                )
+                            )
+                        }
+                    }
+            }
+            if (shouldRefresh) {
+                refreshApps(isPullToRefresh = true)
+            }
         }
     }
 
@@ -715,69 +746,68 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         block: suspend () -> Result<String>
     ) {
         viewModelScope.launch(safeHandler) {
-            internalState.update { it.copy(isActionRunning = true) }
-            val result = runCatching { block() }.getOrElse { Result.failure(it) }
+            withSerializedAction {
+                val result = runCatching { block() }.getOrElse { Result.failure(it) }
 
-            result
-                .onSuccess { detail ->
-                    val refreshedMap = linkedMapOf<String, AppLinkInfo>()
-                    for (pkg in packagesToReload.distinct()) {
-                        val updatedInfo = runCatching {
-                            repository.inspectPackageDirectly(pkg, allowDumpsysFallback = true).getOrNull()
-                        }.getOrNull()
-                        if (updatedInfo != null) {
-                            refreshedMap[pkg] = updatedInfo
+                result
+                    .onSuccess { detail ->
+                        val refreshedMap = linkedMapOf<String, AppLinkInfo>()
+                        for (pkg in packagesToReload.distinct()) {
+                            val updatedInfo = runCatching {
+                                repository.inspectPackageDirectly(pkg, allowDumpsysFallback = true).getOrNull()
+                            }.getOrNull()
+                            if (updatedInfo != null) {
+                                refreshedMap[pkg] = updatedInfo
+                            }
                         }
-                    }
 
-                    val msg = detail.trim().ifEmpty { fallbackSuccess }
-                    internalState.update { state ->
-                        val updatedApps = if (refreshedMap.isEmpty()) {
-                            state.apps
-                        } else {
-                            val kept = state.apps.filterNot { it.packageName in refreshedMap }
-                            val merged = kept + refreshedMap.values
-                            val conflicts = AppLinksParser.computeConflicts(merged)
-                            AppLinksParser.sortAppsByPriority(
-                                apps = merged,
+                        val msg = detail.trim().ifEmpty { fallbackSuccess }
+                        internalState.update { state ->
+                            val updatedApps = if (refreshedMap.isEmpty()) {
+                                state.apps
+                            } else {
+                                val kept = state.apps.filterNot { it.packageName in refreshedMap }
+                                val merged = kept + refreshedMap.values
+                                val conflicts = AppLinksParser.computeConflicts(merged)
+                                AppLinksParser.sortAppsByPriority(
+                                    apps = merged,
+                                    conflictsByPackage = conflicts,
+                                    prioritizeUserApps = true
+                                )
+                            }
+                            val conflicts = AppLinksParser.computeConflicts(updatedApps)
+                            val claims = AppLinksParser.indexDomainClaims(updatedApps)
+                            val updatedRejected = if (clearRejectedOnSuccessPackage != null) {
+                                state.rejectedTogglePackages - clearRejectedOnSuccessPackage
+                            } else {
+                                state.rejectedTogglePackages
+                            }
+                            state.copy(
+                                apps = updatedApps,
                                 conflictsByPackage = conflicts,
-                                prioritizeUserApps = true
+                                claimsByDomain = claims,
+                                rejectedTogglePackages = updatedRejected,
+                                snackbarMessage = msg
                             )
                         }
-                        val conflicts = AppLinksParser.computeConflicts(updatedApps)
-                        val claims = AppLinksParser.indexDomainClaims(updatedApps)
-                        val updatedRejected = if (clearRejectedOnSuccessPackage != null) {
-                            state.rejectedTogglePackages - clearRejectedOnSuccessPackage
-                        } else {
-                            state.rejectedTogglePackages
-                        }
-                        state.copy(
-                            apps = updatedApps,
-                            conflictsByPackage = conflicts,
-                            claimsByDomain = claims,
-                            rejectedTogglePackages = updatedRejected,
-                            isActionRunning = false,
-                            snackbarMessage = msg
-                        )
                     }
-                }
-                .onFailure { err ->
-                    internalState.update { state ->
-                        val updatedRejected = if (markRejectedOnFailurePackage != null) {
-                            state.rejectedTogglePackages + markRejectedOnFailurePackage
-                        } else {
-                            state.rejectedTogglePackages
-                        }
-                        state.copy(
-                            rejectedTogglePackages = updatedRejected,
-                            isActionRunning = false,
-                            snackbarMessage = str(
-                                R.string.error_action_failed,
-                                err.message ?: err.javaClass.simpleName
+                    .onFailure { err ->
+                        internalState.update { state ->
+                            val updatedRejected = if (markRejectedOnFailurePackage != null) {
+                                state.rejectedTogglePackages + markRejectedOnFailurePackage
+                            } else {
+                                state.rejectedTogglePackages
+                            }
+                            state.copy(
+                                rejectedTogglePackages = updatedRejected,
+                                snackbarMessage = str(
+                                    R.string.error_action_failed,
+                                    err.message ?: err.javaClass.simpleName
+                                )
                             )
-                        )
+                        }
                     }
-                }
+            }
         }
     }
 }

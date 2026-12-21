@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest a new capability or UX improvement for LinkFix
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: Describe the workflow or App Links pain point this feature would solve.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How would you like LinkFix to behave?
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Device/OEM details, mockups, or related Android `pm` capabilities (optional).

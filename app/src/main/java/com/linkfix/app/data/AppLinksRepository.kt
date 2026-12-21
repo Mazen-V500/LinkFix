@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Process
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.linkfix.app.R
 import com.linkfix.app.model.AppLinkInfo
 import com.linkfix.app.model.BackupImportSummary
@@ -28,7 +29,7 @@ import com.linkfix.app.model.LinkHandlerCategory
 import com.linkfix.app.model.LinkTestResult
 import com.linkfix.app.model.ResolvedLinkHandler
 import com.linkfix.app.security.InputValidator
-import com.linkfix.app.shizuku.ShizukuManager
+import com.linkfix.app.shizuku.ShellExecutor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -47,7 +48,7 @@ data class LoadedLinksBundle(
 
 class AppLinksRepository(
     private val context: Context,
-    private val shizuku: ShizukuManager
+    private val shizuku: ShellExecutor
 ) {
     companion object {
         private const val DIRECT_INSPECT_CONCURRENCY = 4
@@ -591,7 +592,7 @@ class AppLinksRepository(
                 )
             }
         } else {
-            shizuku.runCommand(
+            val resetRes = shizuku.runCommand(
                 arrayOf("pm", "set-app-links", "--package", pkg, "0", cleanDomain),
                 recordLog = false
             )
@@ -606,18 +607,18 @@ class AppLinksRepository(
                     "false",
                     cleanDomain
                 )
-            ).getOrElse { return Result.failure(it) }
-
-            return if (selRes.isMutationSuccess) {
+            )
+            val selOk = selRes.getOrNull()?.isMutationSuccess == true
+            val resetOk = resetRes.getOrNull()?.isMutationSuccess == true
+            return if (selOk || (resetOk && !isDomainActiveOnDevice(pkg, cleanDomain))) {
                 Result.success(str(R.string.msg_domain_disabled, cleanDomain))
             } else {
-                Result.failure(
-                    RuntimeException(
-                        selRes.combinedOutput.ifEmpty {
-                            str(R.string.error_command_failed_exit, selRes.exitCode)
-                        }
-                    )
-                )
+                val err = selRes.exceptionOrNull()?.message
+                    ?: selRes.getOrNull()?.combinedOutput?.takeIf { it.isNotEmpty() }
+                    ?: resetRes.exceptionOrNull()?.message
+                    ?: resetRes.getOrNull()?.combinedOutput?.takeIf { it.isNotEmpty() }
+                    ?: str(R.string.error_command_failed_exit, selRes.getOrNull()?.exitCode ?: -1)
+                Result.failure(RuntimeException(err))
             }
         }
     }
@@ -1140,8 +1141,8 @@ class AppLinksRepository(
         val browsers = HashSet<String>()
         val probes = listOf(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER),
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_APP_BROWSER),
-            Intent(Intent.ACTION_VIEW, Uri.parse("http://")).addCategory(Intent.CATEGORY_APP_BROWSER)
+            Intent(Intent.ACTION_VIEW, "https://".toUri()).addCategory(Intent.CATEGORY_APP_BROWSER),
+            Intent(Intent.ACTION_VIEW, "http://".toUri()).addCategory(Intent.CATEGORY_APP_BROWSER)
         )
         for (probe in probes) {
             for (ri in queryActivitiesCompat(pm, probe, PackageManager.MATCH_ALL)) {
@@ -1165,7 +1166,7 @@ class AppLinksRepository(
             Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
             },
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://linkfix-browser-probe.invalid/")).apply {
+            Intent(Intent.ACTION_VIEW, "https://linkfix-browser-probe.invalid/".toUri()).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
             }
         )
@@ -1207,7 +1208,7 @@ class AppLinksRepository(
             )
 
         val pm = context.packageManager
-        val uri = Uri.parse(normalized)
+        val uri = normalized.toUri()
         val viewIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
         }
@@ -1505,18 +1506,31 @@ class AppLinksRepository(
                 continue
             }
 
+            var entryFailed = false
             if (entry.forceApproved && entry.linkHandlingAllowed) {
-                approveDomainWithStateFallback(entry.packageName, "all")
+                if (!approveDomainWithStateFallback(entry.packageName, "all")) {
+                    entryFailed = true
+                }
             }
 
-            if (entry.enabledDomains.isNotEmpty()) {
-                setDomainsUserSelection(entry.packageName, entry.enabledDomains, true)
+            if (entry.linkHandlingAllowed && entry.enabledDomains.isNotEmpty()) {
+                val enRes = setDomainsUserSelection(entry.packageName, entry.enabledDomains, true)
+                if (enRes.isFailure) {
+                    entryFailed = true
+                }
             }
             if (entry.disabledDomains.isNotEmpty()) {
-                setDomainsUserSelection(entry.packageName, entry.disabledDomains, false)
+                val disRes = setDomainsUserSelection(entry.packageName, entry.disabledDomains, false)
+                if (disRes.isFailure) {
+                    entryFailed = true
+                }
             }
 
-            restored++
+            if (entryFailed) {
+                failed++
+            } else {
+                restored++
+            }
         }
 
         Result.success(

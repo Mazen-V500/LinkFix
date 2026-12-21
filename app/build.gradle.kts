@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2026 Mazen-V500 and LinkFix contributors
+ * SPDX-FileCopyrightText: Copyright (C) 2026 Mazen (Mazen-V500)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * This file is part of LinkFix.
@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("dev.detekt")
 }
 
 val releaseKeystorePath = System.getenv("KEYSTORE_FILE")?.trim().orEmpty()
@@ -33,8 +34,8 @@ android {
         applicationId = "com.linkfix.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.5.2"
+        versionCode = 19
+        versionName = "1.5.3"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -102,11 +103,24 @@ android {
         includeInBundle = false
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
+
     lint {
         checkReleaseBuilds = true
         abortOnError = true
         error += listOf("MissingTranslation", "ExtraTranslation", "StringFormatMatches")
     }
+}
+
+detekt {
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    buildUponDefaultConfig = true
+    parallel = true
 }
 
 kotlin {
@@ -136,7 +150,11 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:$shizukuVersion")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
+    testImplementation("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }
