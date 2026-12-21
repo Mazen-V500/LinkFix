@@ -96,7 +96,15 @@
     <string name="test_link_system_chooser">قائمة اختيار أندرويد</string>
     <string name="test_link_system_chooser_desc">سيسألك أندرويد في كل مرة عن التطبيق الذي تريد استخدامه.</string>
     <string name="test_link_launch">فتح الرابط الآن</string>
-    <string name="test_link_all_handlers">جميع التطبيقات المتوافقة (%1$d)</string>
+    <string name="test_link_matching_apps">التطبيقات المتوافقة (%1$d)</string>
+    <string name="test_link_browsers">متصفحات الويب (%1$d)</string>
+    <string name="test_link_direct_open">فتح مباشرةً في %1$s</string>
+    <string name="test_link_no_matching_apps">لا يوجد تطبيق مخصص يعلن عن فلتر روابط لهذا العنوان.</string>
+    <string name="test_link_diag_links_disabled">خيار «فتح الروابط المدعومة» متوقف في التطبيقات المتوافقة، لذلك يفتح أندرويد المتصفح بدلاً منها.</string>
+    <string name="test_link_diag_domain_not_approved">النطاق %1$s غير موثّق أو غير مفعّل لأي تطبيق متوافق، لذلك يحوّل أندرويد الرابط إلى المتصفح.</string>
+    <string name="test_link_diag_host_mismatch">التطبيقات المثبّتة تتعامل مع نطاقات ذات صلة، ولكن ليس مع %1$s تحديداً.</string>
+    <string name="test_link_diag_competing">تتنافس عدة تطبيقات على %1$s. عطّل التطبيقات المنافسة أو عيّن تطبيقاً مفضلاً واحداً.</string>
+    <string name="test_link_diag_browser_override">التطبيق %1$s مفعّل للنطاق %2$s، ومع ذلك لا يزال أندرويد يفتح المتصفح. جرّب «اعتماد إجباري» أو راجع المتصفح الافتراضي وإعدادات الروابط في النظام.</string>
 
     <!-- Backup import/export -->
     <string name="import_summary_title">تمت استعادة النسخة الاحتياطية</string>
@@ -169,7 +177,7 @@
     <string name="error_shizuku_exec_failed">تعذّر تنفيذ الأمر عبر Shizuku؛ تأكد أنه يعمل ومنحته الإذن</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">تم إنشاؤه عبر Vibe Coding باستخدام Gemini Neon</string>
+    <string name="about_credit">تم التطوير بواسطة Mazen_v500</string>
     <string name="action_compare">مقارنة</string>
     <string name="action_use">اختيار</string>
     <string name="badge_current">الحالي</string>
@@ -213,4 +221,6 @@
     <string name="settings_open_shizuku_subtitle">فتح تطبيق Shizuku المرافق</string>
     <string name="settings_shizuku_not_installed">غير مثبّت</string>
     <string name="settings_shizuku_repo_title">مستودع Shizuku على GitHub</string>
+    <string name="badge_browser">متصفح</string>
+    <string name="error_domain_rejected_by_system">لم يطبّق أندرويد النطاق %1$s (قد يكون تطبيق آخر موثّقاً له بالفعل — اضغط على النطاق لإعادة تعيينه).</string>
 </resources>

@@ -135,6 +135,19 @@ object InputValidator {
     }
 
     /**
+     * Extracts the lowercased DNS host (without port) from a validated HTTP/HTTPS URL.
+     */
+    fun extractHostFromUrl(raw: String): String? {
+        val normalized = normalizeAndValidateHttpUrl(raw) ?: return null
+        val afterScheme = normalized.substringAfter("://")
+        val authority = afterScheme
+            .substringBefore('/')
+            .substringBefore('?')
+            .substringBefore('#')
+        return authority.substringBefore(':').lowercase(Locale.ROOT).takeIf { it.isNotEmpty() }
+    }
+
+    /**
      * Verifies that an argv invocation matches one of the exact read/write
      * `pm` or `dumpsys` commands LinkFix is permitted to run via Shizuku.
      */
@@ -212,9 +225,9 @@ object InputValidator {
                 args[2] == "--re-verify" &&
                 isValidPackageName(args[3]) -> true
 
-            // pm resolve-activity --brief --user <uid> -a VIEW -c BROWSABLE -d <url>
+            // pm resolve-activity / query-activities --brief --user <uid> -a VIEW -c BROWSABLE -d <url>
             args.size == 11 &&
-                args[1] == "resolve-activity" &&
+                (args[1] == "resolve-activity" || args[1] == "query-activities") &&
                 args[2] == "--brief" &&
                 args[3] == "--user" &&
                 isValidUserId(args[4]) &&

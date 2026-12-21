@@ -96,7 +96,15 @@
     <string name="test_link_system_chooser">Sélecteur Android</string>
     <string name="test_link_system_chooser_desc">Android vous demandera à chaque fois quelle application utiliser.</string>
     <string name="test_link_launch">Ouvrir le lien</string>
-    <string name="test_link_all_handlers">Toutes les apps compatibles (%1$d)</string>
+    <string name="test_link_matching_apps">Apps compatibles (%1$d)</string>
+    <string name="test_link_browsers">Navigateurs web (%1$d)</string>
+    <string name="test_link_direct_open">Ouvrir directement dans %1$s</string>
+    <string name="test_link_no_matching_apps">Aucune app dédiée ne déclare de filtre d\'intent pour cette URL.</string>
+    <string name="test_link_diag_links_disabled">« Ouvrir les liens pris en charge » est désactivé sur les apps compatibles, Android ouvre donc un navigateur.</string>
+    <string name="test_link_diag_domain_not_approved">L\'hôte %1$s n\'est vérifié ni activé sur aucune app compatible, Android bascule donc vers le navigateur.</string>
+    <string name="test_link_diag_host_mismatch">Des apps installées gèrent des hôtes associés, mais pas %1$s précisément.</string>
+    <string name="test_link_diag_competing">Plusieurs apps revendiquent %1$s. Désactivez les apps concurrentes ou choisissez une app privilégiée.</string>
+    <string name="test_link_diag_browser_override">%1$s est activée pour %2$s, mais Android ouvre toujours le navigateur. Essayez « Forcer l\'approbation » ou vérifiez le navigateur par défaut et les paramètres de liens du système.</string>
 
     <!-- Backup import/export -->
     <string name="import_summary_title">Sauvegarde restaurée</string>
@@ -169,7 +177,7 @@
     <string name="error_shizuku_exec_failed">Impossible d\'exécuter la commande via Shizuku ; vérifiez qu\'il est actif et autorisé</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Créé en Vibe Coding avec Gemini Neon</string>
+    <string name="about_credit">Créé par Mazen_v500</string>
     <string name="action_compare">Comparer</string>
     <string name="action_use">Utiliser</string>
     <string name="badge_current">Actuelle</string>
@@ -213,4 +221,6 @@
     <string name="settings_open_shizuku_subtitle">Ouvrir l\'application Shizuku</string>
     <string name="settings_shizuku_not_installed">Non installée</string>
     <string name="settings_shizuku_repo_title">Dépôt GitHub de Shizuku</string>
+    <string name="badge_browser">Navigateur</string>
+    <string name="error_domain_rejected_by_system">Android n\'a pas appliqué %1$s (une autre app est peut-être déjà vérifiée pour ce domaine — appuyez dessus pour le réattribuer).</string>
 </resources>

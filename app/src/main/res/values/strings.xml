@@ -97,7 +97,15 @@
     <string name="test_link_system_chooser">Android chooser dialog</string>
     <string name="test_link_system_chooser_desc">Android will ask you which app to use each time.</string>
     <string name="test_link_launch">Launch link</string>
-    <string name="test_link_all_handlers">All matching apps (%1$d)</string>
+    <string name="test_link_matching_apps">Matching apps (%1$d)</string>
+    <string name="test_link_browsers">Web browsers (%1$d)</string>
+    <string name="test_link_direct_open">Open directly in %1$s</string>
+    <string name="test_link_no_matching_apps">No dedicated app declares an intent filter for this URL.</string>
+    <string name="test_link_diag_links_disabled">“Open supported links” is turned off on matching app(s), so Android opens a browser instead.</string>
+    <string name="test_link_diag_domain_not_approved">The host %1$s is not verified or enabled on any matching app, so Android falls back to the browser.</string>
+    <string name="test_link_diag_host_mismatch">Installed app(s) handle related hosts, but not %1$s specifically.</string>
+    <string name="test_link_diag_competing">Multiple apps claim %1$s. Disable competing apps or assign one preferred handler.</string>
+    <string name="test_link_diag_browser_override">%1$s is enabled for %2$s, yet Android still routes to the browser. Try Force approve or check your default browser or OEM link settings.</string>
 
     <!-- Backup import/export -->
     <string name="import_summary_title">Backup restored</string>
@@ -170,7 +178,7 @@
     <string name="error_shizuku_exec_failed">Could not execute command via Shizuku; make sure it is running and authorized</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Created through Vibe Coding using Gemini Neon</string>
+    <string name="about_credit">Created by Mazen_v500</string>
     <string name="action_compare">Compare</string>
     <string name="action_use">Use</string>
     <string name="badge_current">Current</string>
@@ -214,4 +222,6 @@
     <string name="settings_open_shizuku_subtitle">Open the Shizuku companion app</string>
     <string name="settings_shizuku_not_installed">Not installed</string>
     <string name="settings_shizuku_repo_title">Shizuku GitHub repository</string>
+    <string name="badge_browser">Browser</string>
+    <string name="error_domain_rejected_by_system">Android did not apply %1$s (another app may already be verified for it — tap the domain to reassign).</string>
 </resources>

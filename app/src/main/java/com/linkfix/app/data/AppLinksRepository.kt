@@ -88,6 +88,23 @@ class AppLinksRepository(
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: packageName
     }
 
+    private fun queryLocalThirdPartyPackages(): Set<String> {
+        return runCatching {
+            val pm = context.packageManager
+            val apps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstalledApplications(0)
+            }
+            apps.asSequence()
+                .filter { info -> (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+                .map { it.packageName }
+                .filter { InputValidator.isValidPackageName(it) }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
+
     private suspend fun fetchThirdPartyPackages(useCache: Boolean = false): Set<String> {
         if (useCache && cachedThirdPartyPackages.isNotEmpty()) {
             return cachedThirdPartyPackages
@@ -97,7 +114,7 @@ class AppLinksRepository(
             recordLog = false
         ).getOrNull()
 
-        val parsed = if (res != null && (res.isSuccess || res.stdout.isNotBlank())) {
+        val fromPm = if (res != null && (res.isSuccess || res.stdout.isNotBlank())) {
             res.stdout.lineSequence()
                 .map { it.trim() }
                 .filter { it.startsWith("package:") }
@@ -108,8 +125,11 @@ class AppLinksRepository(
             emptySet()
         }
 
-        if (parsed.isNotEmpty()) {
-            cachedThirdPartyPackages = parsed
+        // Union with local PackageManager non-system packages so an intermittent shell
+        // hiccup never causes third-party apps to flip isSystemApp or vanish from search.
+        val combined = fromPm + queryLocalThirdPartyPackages()
+        if (combined.isNotEmpty()) {
+            cachedThirdPartyPackages = combined
         }
         return cachedThirdPartyPackages
     }
@@ -132,9 +152,7 @@ class AppLinksRepository(
         val isSystem = if (thirdPartyPackages.isNotEmpty()) {
             item.packageName !in thirdPartyPackages
         } else {
-            appInfo != null &&
-                ((appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0) &&
-                ((appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0)
+            appInfo != null && ((appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0)
         }
 
         return AppLinkInfo(
@@ -163,7 +181,10 @@ class AppLinksRepository(
         }
 
         val thirdPartyPackages = fetchThirdPartyPackages(useCache = false)
-        val parsedList = AppLinksParser.parse(shellRes.stdout).toMutableList()
+        val parsedList = AppLinksParser.parse(
+            rawOutput = shellRes.stdout,
+            targetUserId = currentUserId
+        ).toMutableList()
         val parsedPkgSet = parsedList.mapTo(HashSet()) { it.packageName }
 
         if (parsedList.isEmpty() && shellRes.stdout.isNotBlank()) {
@@ -308,12 +329,13 @@ class AppLinksRepository(
             recordLog = recordLog
         ).getOrElse { return Result.failure(it) }
 
-        // Pass defaultPackageName = pkg so outputs starting directly at `User 0:`
-        // (without a `<pkg>:` header line on Android 17 / MagicOS 11) are parsed accurately.
+        // Pass defaultPackageName = pkg and targetUserId = currentUserId so outputs without
+        // a `<pkg>:` header (MagicOS 11 / Android 17) or with secondary profiles parse cleanly.
         val parsedBlocks = AppLinksParser.parse(
             rawOutput = res.stdout,
             includeEmptyDomains = true,
-            defaultPackageName = pkg
+            defaultPackageName = pkg,
+            targetUserId = currentUserId
         )
         val parsed = parsedBlocks.firstOrNull { it.packageName == pkg } ?: parsedBlocks.firstOrNull()
 
@@ -343,6 +365,32 @@ class AppLinksRepository(
         return Result.success(buildAppInfo(item, thirdPartyPackages))
     }
 
+    private suspend fun isDomainActiveOnDevice(pkg: String, domain: String): Boolean {
+        val info = inspectPackageLinksInternal(
+            packageName = pkg,
+            thirdPartyPackages = cachedThirdPartyPackages,
+            allowDumpsysFallback = false,
+            recordLog = false
+        ).getOrNull() ?: return false
+        if (!info.linkHandlingAllowed) return false
+        return info.domains.any {
+            it.domain.equals(domain, ignoreCase = true) && it.isEffectivelyActive
+        }
+    }
+
+    private suspend fun approveDomainWithStateFallback(pkg: String, domainOrAll: String): Boolean {
+        val approveRes = shizuku.runCommand(
+            arrayOf("pm", "set-app-links", "--package", pkg, "2", domainOrAll)
+        )
+        if (approveRes.getOrNull()?.isMutationSuccess == true) {
+            return true
+        }
+        val verifyRes = shizuku.runCommand(
+            arrayOf("pm", "set-app-links", "--package", pkg, "1", domainOrAll)
+        )
+        return verifyRes.getOrNull()?.isMutationSuccess == true
+    }
+
     suspend fun setLinkHandlingAllowed(packageName: String, allowed: Boolean): Result<String> {
         val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
         val res = shizuku.runCommand(
@@ -357,7 +405,7 @@ class AppLinksRepository(
             )
         ).getOrElse { return Result.failure(it) }
 
-        return if (res.isSuccess) {
+        return if (res.isMutationSuccess) {
             Result.success("")
         } else {
             Result.failure(
@@ -367,6 +415,119 @@ class AppLinksRepository(
                     }
                 )
             )
+        }
+    }
+
+    /**
+     * Enables or disables a single concrete domain and verifies the resulting system state
+     * via `pm get-app-links` so silent AOSP `set-app-links-user-selection` no-ops are caught
+     * and escalated to `pm set-app-links` (`approved` / `verified`) when needed.
+     */
+    suspend fun setSingleDomainState(
+        packageName: String,
+        domain: String,
+        enabled: Boolean
+    ): Result<String> {
+        val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
+        val cleanDomain = domain.trim()
+        if (!InputValidator.isValidDomain(cleanDomain, allowWildcard = false)) {
+            return Result.failure(
+                IllegalArgumentException(str(R.string.error_invalid_domain, domain))
+            )
+        }
+
+        if (enabled) {
+            val allowRes = setLinkHandlingAllowed(pkg, true)
+            if (allowRes.isFailure) return allowRes
+
+            // Clear any prior `denied` (3) state so user-selection is not blocked.
+            val currentInfo = inspectPackageLinksInternal(
+                packageName = pkg,
+                thirdPartyPackages = cachedThirdPartyPackages,
+                allowDumpsysFallback = false,
+                recordLog = false
+            ).getOrNull()
+            val existingState = currentInfo?.domains
+                ?.firstOrNull { it.domain.equals(cleanDomain, ignoreCase = true) }
+                ?.verificationState
+            if (existingState == "denied") {
+                shizuku.runCommand(
+                    arrayOf("pm", "set-app-links", "--package", pkg, "0", cleanDomain),
+                    recordLog = false
+                )
+            }
+
+            val selRes = shizuku.runCommand(
+                arrayOf(
+                    "pm",
+                    "set-app-links-user-selection",
+                    "--user",
+                    currentUserId,
+                    "--package",
+                    pkg,
+                    "true",
+                    cleanDomain
+                )
+            ).getOrElse { return Result.failure(it) }
+
+            // Verify whether Android actually applied the selection (AOSP silently exits 0
+            // without changing state when a domain cannot be user-selected).
+            if (selRes.isMutationSuccess && isDomainActiveOnDevice(pkg, cleanDomain)) {
+                return Result.success(str(R.string.msg_domain_enabled, cleanDomain))
+            }
+
+            // Escalate to direct domain approval (`2`, fallback `1`) and re-verify.
+            approveDomainWithStateFallback(pkg, cleanDomain)
+            shizuku.runCommand(
+                arrayOf(
+                    "pm",
+                    "set-app-links-user-selection",
+                    "--user",
+                    currentUserId,
+                    "--package",
+                    pkg,
+                    "true",
+                    cleanDomain
+                ),
+                recordLog = false
+            )
+
+            return if (isDomainActiveOnDevice(pkg, cleanDomain)) {
+                Result.success(str(R.string.msg_domain_enabled, cleanDomain))
+            } else {
+                Result.failure(
+                    RuntimeException(str(R.string.error_domain_rejected_by_system, cleanDomain))
+                )
+            }
+        } else {
+            shizuku.runCommand(
+                arrayOf("pm", "set-app-links", "--package", pkg, "0", cleanDomain),
+                recordLog = false
+            )
+            val selRes = shizuku.runCommand(
+                arrayOf(
+                    "pm",
+                    "set-app-links-user-selection",
+                    "--user",
+                    currentUserId,
+                    "--package",
+                    pkg,
+                    "false",
+                    cleanDomain
+                )
+            ).getOrElse { return Result.failure(it) }
+
+            return if (selRes.isMutationSuccess) {
+                Result.success(str(R.string.msg_domain_disabled, cleanDomain))
+            } else {
+                Result.failure(
+                    RuntimeException(
+                        selRes.combinedOutput.ifEmpty {
+                            str(R.string.error_command_failed_exit, selRes.exitCode)
+                        }
+                    )
+                )
+            }
         }
     }
 
@@ -413,10 +574,47 @@ class AppLinksRepository(
                 continue
             }
             val res = callRes.getOrNull() ?: continue
-            if (res.isSuccess) {
+            if (res.isMutationSuccess) {
                 okCount++
             } else {
                 failedList.add("$domain: ${res.combinedOutput.ifEmpty { "exit=${res.exitCode}" }}")
+            }
+        }
+
+        if (enabled && okCount > 0) {
+            // Re-verify actual applied domains against `pm get-app-links` so silent
+            // AOSP no-ops (claimed by another verified app) are reported honestly.
+            val after = inspectPackageLinksInternal(
+                packageName = pkg,
+                thirdPartyPackages = cachedThirdPartyPackages,
+                allowDumpsysFallback = false,
+                recordLog = false
+            ).getOrNull()
+            if (after != null) {
+                val activeSet = after.domains
+                    .filter { it.isEffectivelyActive }
+                    .mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
+                val appliedCount = validDomains.count { it.lowercase(Locale.ROOT) in activeSet }
+                val skippedCount = validDomains.size - appliedCount
+                return when {
+                    appliedCount == 0 -> Result.failure(
+                        RuntimeException(
+                            str(
+                                R.string.error_domain_rejected_by_system,
+                                validDomains.first()
+                            )
+                        )
+                    )
+                    skippedCount > 0 -> Result.success(
+                        str(
+                            R.string.msg_domains_updated_partial,
+                            appliedCount,
+                            validDomains.size,
+                            skippedCount
+                        )
+                    )
+                    else -> Result.success(str(R.string.msg_domains_updated, appliedCount))
+                }
             }
         }
 
@@ -459,7 +657,7 @@ class AppLinksRepository(
             )
         ).getOrElse { return Result.failure(it) }
 
-        if (!allowRes.isSuccess) {
+        if (!allowRes.isMutationSuccess) {
             return Result.failure(
                 RuntimeException(
                     allowRes.combinedOutput.ifEmpty {
@@ -469,21 +667,89 @@ class AppLinksRepository(
             )
         }
 
-        val approveRes = shizuku.runCommand(
+        // First try state `2` (STATE_APPROVED) for all autoVerify domains.
+        var bulkApproved = shizuku.runCommand(
             arrayOf("pm", "set-app-links", "--package", pkg, "2", "all")
-        )
-        var approveOk = approveRes.getOrNull()?.isSuccess == true
-        if (!approveOk) {
-            val verifyRes = shizuku.runCommand(
+        ).getOrNull()?.isMutationSuccess == true
+
+        // Verify whether domains actually became approved; if state `2` silently no-oped
+        // or failed on this ROM, fall back to state `1` (STATE_SUCCESS / verified).
+        val afterBulk = inspectPackageLinksInternal(
+            packageName = pkg,
+            thirdPartyPackages = cachedThirdPartyPackages,
+            allowDumpsysFallback = false,
+            recordLog = false
+        ).getOrNull()
+        val stillUnapproved = afterBulk?.domains?.any { !it.isEffectivelyActive } ?: !bulkApproved
+        if (!bulkApproved || stillUnapproved) {
+            val verifyAllOk = shizuku.runCommand(
                 arrayOf("pm", "set-app-links", "--package", pkg, "1", "all")
-            )
-            approveOk = verifyRes.getOrNull()?.isSuccess == true
+            ).getOrNull()?.isMutationSuccess == true
+            bulkApproved = bulkApproved || verifyAllOk
         }
 
-        if (domains.isNotEmpty()) {
-            val selRes = setDomainsUserSelection(pkg, domains, true)
-            if (!approveOk) {
-                return selRes
+        // Also explicitly approve/user-select non-wildcard domains (important for companion
+        // non-autoVerify web hosts that `pm set-app-links ... all` does not cover).
+        val concreteDomains = domains
+            .map { it.trim() }
+            .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
+            .distinct()
+
+        if (concreteDomains.isNotEmpty()) {
+            val midInfo = inspectPackageLinksInternal(
+                packageName = pkg,
+                thirdPartyPackages = cachedThirdPartyPackages,
+                allowDumpsysFallback = false,
+                recordLog = false
+            ).getOrNull()
+            val activeLower = midInfo?.domains
+                ?.filter { it.isEffectivelyActive }
+                ?.mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
+                ?: emptySet()
+            val remaining = concreteDomains.filter { it.lowercase(Locale.ROOT) !in activeLower }
+            for (domain in remaining) {
+                coroutineContext.ensureActive()
+                shizuku.runCommand(
+                    arrayOf(
+                        "pm",
+                        "set-app-links-user-selection",
+                        "--user",
+                        currentUserId,
+                        "--package",
+                        pkg,
+                        "true",
+                        domain
+                    )
+                )
+                if (!isDomainActiveOnDevice(pkg, domain)) {
+                    approveDomainWithStateFallback(pkg, domain)
+                }
+            }
+        }
+
+        val finalInfo = inspectPackageLinksInternal(
+            packageName = pkg,
+            thirdPartyPackages = cachedThirdPartyPackages,
+            allowDumpsysFallback = false,
+            recordLog = false
+        ).getOrNull()
+
+        if (finalInfo != null && concreteDomains.isNotEmpty()) {
+            val finalActive = finalInfo.domains
+                .filter { it.isEffectivelyActive }
+                .mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
+            val ok = concreteDomains.count { it.lowercase(Locale.ROOT) in finalActive }
+            val skipped = concreteDomains.size - ok
+            return when {
+                ok == 0 && !bulkApproved -> Result.failure(
+                    RuntimeException(
+                        str(R.string.error_domain_rejected_by_system, concreteDomains.first())
+                    )
+                )
+                ok > 0 && skipped > 0 -> Result.success(
+                    str(R.string.msg_domains_updated_partial, ok, concreteDomains.size, skipped)
+                )
+                else -> Result.success(str(R.string.msg_force_approved_success))
             }
         }
 
@@ -496,6 +762,10 @@ class AppLinksRepository(
         conflictingPackages: List<String>
     ): Result<String> {
         val target = checkPackage(targetPackage).getOrElse { return Result.failure(it) }
+        val concreteTargetDomains = targetDomains
+            .map { it.trim() }
+            .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
+            .distinct()
 
         for (rawConflict in conflictingPackages.distinct()) {
             val conflictPkg = checkPackage(rawConflict).getOrNull() ?: continue
@@ -515,6 +785,22 @@ class AppLinksRepository(
             shizuku.runCommand(
                 arrayOf("pm", "set-app-links", "--package", conflictPkg, "0", "all")
             )
+            for (domain in concreteTargetDomains) {
+                coroutineContext.ensureActive()
+                shizuku.runCommand(
+                    arrayOf(
+                        "pm",
+                        "set-app-links-user-selection",
+                        "--user",
+                        currentUserId,
+                        "--package",
+                        conflictPkg,
+                        "false",
+                        domain
+                    ),
+                    recordLog = false
+                )
+            }
         }
 
         return forceApproveApp(target, targetDomains)
@@ -522,6 +808,7 @@ class AppLinksRepository(
 
     /**
      * Surgically clears a single non-wildcard domain from competing active apps
+     * (escalating to `STATE_DENIED` if a verified system app refuses to yield via state `0`)
      * and enables/approves it for [targetPackage].
      */
     suspend fun assignDomainToApp(
@@ -557,27 +844,38 @@ class AppLinksRepository(
                     cleanDomain
                 )
             )
+            // If the competing package still holds the domain (e.g. immutable verified/system),
+            // explicitly deny that single domain on the competing package so Android yields it.
+            if (isDomainActiveOnDevice(conflictPkg, cleanDomain)) {
+                shizuku.runCommand(
+                    arrayOf("pm", "set-app-links", "--package", conflictPkg, "3", cleanDomain)
+                )
+            }
         }
 
         val allowRes = setLinkHandlingAllowed(target, true)
         if (allowRes.isFailure) return allowRes
 
-        val approveRes = shizuku.runCommand(
-            arrayOf("pm", "set-app-links", "--package", target, "2", cleanDomain)
-        )
-        var approveOk = approveRes.getOrNull()?.isSuccess == true
-        if (!approveOk) {
-            val verifyRes = shizuku.runCommand(
-                arrayOf("pm", "set-app-links", "--package", target, "1", cleanDomain)
+        approveDomainWithStateFallback(target, cleanDomain)
+        shizuku.runCommand(
+            arrayOf(
+                "pm",
+                "set-app-links-user-selection",
+                "--user",
+                currentUserId,
+                "--package",
+                target,
+                "true",
+                cleanDomain
             )
-            approveOk = verifyRes.getOrNull()?.isSuccess == true
-        }
+        )
 
-        val selRes = setDomainsUserSelection(target, listOf(cleanDomain), true)
-        return if (selRes.isSuccess || approveOk) {
+        return if (isDomainActiveOnDevice(target, cleanDomain)) {
             Result.success(str(R.string.msg_domain_assigned, cleanDomain, targetLabel))
         } else {
-            selRes
+            Result.failure(
+                RuntimeException(str(R.string.error_domain_rejected_by_system, cleanDomain))
+            )
         }
     }
 
@@ -585,7 +883,7 @@ class AppLinksRepository(
         val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
         val res = shizuku.runCommand(arrayOf("pm", "reset-app-links", pkg))
             .getOrElse { return Result.failure(it) }
-        return if (res.isSuccess) {
+        return if (res.isMutationSuccess) {
             Result.success(str(R.string.msg_reset_success))
         } else {
             Result.failure(
@@ -602,7 +900,7 @@ class AppLinksRepository(
         val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
         val res = shizuku.runCommand(arrayOf("pm", "verify-app-links", "--re-verify", pkg))
             .getOrElse { return Result.failure(it) }
-        return if (res.isSuccess) {
+        return if (res.isMutationSuccess) {
             Result.success(str(R.string.msg_reverify_sent))
         } else {
             Result.failure(
@@ -615,38 +913,85 @@ class AppLinksRepository(
         }
     }
 
-    suspend fun testLink(rawUrl: String): Result<LinkTestResult> = withContext(Dispatchers.IO) {
+    private fun queryActivitiesCompat(pm: PackageManager, intent: Intent, flags: Int) = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, flags)
+        }
+    }.getOrDefault(emptyList())
+
+    private fun resolveActivityCompat(pm: PackageManager, intent: Intent, flags: Int) = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.resolveActivity(intent, flags)
+        }
+    }.getOrNull()
+
+    /**
+     * Identifies installed generic web browsers using both the empty-authority `http:`
+     * probe and an unregistered `.invalid` HTTPS host probe (catches OEM browsers that
+     * ignore empty-host probes).
+     */
+    private fun detectBrowserPackages(pm: PackageManager): Set<String> {
+        val browsers = HashSet<String>()
+        val probes = listOf(
+            Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            },
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://linkfix-browser-probe.invalid/")).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+        )
+        for (probe in probes) {
+            for (ri in queryActivitiesCompat(pm, probe, PackageManager.MATCH_ALL)) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                if (pkg !in SYSTEM_RESOLVER_PACKAGES) {
+                    browsers.add(pkg)
+                }
+            }
+        }
+        return browsers
+    }
+
+    private fun findBestMatchingDomainEntry(
+        app: AppLinkInfo?,
+        urlHost: String
+    ): DomainEntry? {
+        if (app == null) return null
+        val exact = app.domains.firstOrNull { it.domain.equals(urlHost, ignoreCase = true) }
+        if (exact != null) return exact
+        return app.domains
+            .filter { AppLinksParser.hostMatchesDomain(urlHost, it.domain) }
+            .maxByOrNull { it.domain.length }
+    }
+
+    suspend fun testLink(
+        rawUrl: String,
+        knownApps: List<AppLinkInfo> = emptyList()
+    ): Result<LinkTestResult> = withContext(Dispatchers.IO) {
         val normalized = InputValidator.normalizeAndValidateHttpUrl(rawUrl)
+            ?: return@withContext Result.failure(
+                IllegalArgumentException(str(R.string.error_invalid_url))
+            )
+        val urlHost = InputValidator.extractHostFromUrl(normalized)
             ?: return@withContext Result.failure(
                 IllegalArgumentException(str(R.string.error_invalid_url))
             )
 
         val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalized)).apply {
+        val uri = Uri.parse(normalized)
+        val viewIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
-            addCategory(Intent.CATEGORY_DEFAULT)
         }
+        val browserPackages = detectBrowserPackages(pm)
 
-        val resolvedDefault = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-            }
-        }.getOrNull()
+        // 1. Determine the true system default handler (what Launch link will open right now).
+        val resolvedDefault = resolveActivityCompat(pm, viewIntent, PackageManager.MATCH_DEFAULT_ONLY)
 
-        val queried = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-            }
-        }.getOrDefault(emptyList())
-
-        // Also query shell `pm resolve-activity` when Shizuku is reachable to reflect
-        // system-level App Links resolution accurately.
         val pmComponent = shizuku.runCommand(
             arrayOf(
                 "pm",
@@ -671,25 +1016,134 @@ class AppLinksRepository(
         val defaultActivity = pmComponent?.substringAfter('/', "")?.takeIf { it.isNotEmpty() }
             ?: resolvedDefault?.activityInfo?.name.orEmpty()
 
+        val knownByPkg = knownApps.associateBy { it.packageName }
         val handlersMap = linkedMapOf<String, ResolvedLinkHandler>()
-        for (ri in queried) {
-            val actInfo = ri.activityInfo ?: continue
-            val pkg = actInfo.packageName ?: continue
-            if (pkg in SYSTEM_RESOLVER_PACKAGES) continue
-            val label = runCatching { ri.loadLabel(pm).toString() }.getOrNull()
-                ?.takeIf { it.isNotBlank() } ?: resolveAppLabel(pkg)
+
+        fun recordHandler(
+            pkg: String,
+            activityName: String,
+            label: String
+        ) {
+            if (pkg in SYSTEM_RESOLVER_PACKAGES) return
             val isDefault = pkg == defaultPkg
+            val isBrowser = pkg in browserPackages
+            val appInfo = knownByPkg[pkg]
+            val matchedEntry = if (isBrowser) null else findBestMatchingDomainEntry(appInfo, urlHost)
             val existing = handlersMap[pkg]
-            if (existing == null || (isDefault && !existing.isDefault)) {
+            if (existing == null ||
+                (isDefault && !existing.isDefault) ||
+                (existing.activityName.isBlank() && activityName.isNotBlank())
+            ) {
                 handlersMap[pkg] = ResolvedLinkHandler(
                     packageName = pkg,
-                    activityName = actInfo.name.orEmpty(),
+                    activityName = activityName.ifBlank { existing?.activityName.orEmpty() },
                     appLabel = label,
-                    isDefault = isDefault
+                    isDefault = isDefault,
+                    isBrowser = isBrowser,
+                    linkHandlingAllowed = if (isBrowser) null else appInfo?.linkHandlingAllowed,
+                    matchedDomainEntry = matchedEntry
                 )
             }
         }
 
+        // 2. Global PackageManager query (returns browsers + currently approved app).
+        for (ri in queryActivitiesCompat(pm, viewIntent, PackageManager.MATCH_ALL)) {
+            val actInfo = ri.activityInfo ?: continue
+            val pkg = actInfo.packageName ?: continue
+            val label = runCatching { ri.loadLabel(pm).toString() }.getOrNull()
+                ?.takeIf { it.isNotBlank() } ?: resolveAppLabel(pkg)
+            recordHandler(pkg, actInfo.name.orEmpty(), label)
+        }
+
+        // 3. Shell `pm query-activities` cross-check when Shizuku is reachable.
+        val pmQueriedComponents = shizuku.runCommand(
+            arrayOf(
+                "pm",
+                "query-activities",
+                "--brief",
+                "--user",
+                currentUserId,
+                "-a",
+                Intent.ACTION_VIEW,
+                "-c",
+                Intent.CATEGORY_BROWSABLE,
+                "-d",
+                normalized
+            ),
+            recordLog = false
+        ).getOrNull()?.let { res ->
+            if (res.isSuccess) AppLinksParser.parseQueryActivitiesOutput(res.stdout) else emptyList()
+        }.orEmpty()
+
+        for (comp in pmQueriedComponents) {
+            val pkg = comp.substringBefore('/')
+            val act = comp.substringAfter('/', "")
+            if (InputValidator.isValidPackageName(pkg)) {
+                recordHandler(pkg, act, resolveAppLabel(pkg))
+            }
+        }
+
+        // 4. Bypass Android 12+ implicit web-intent domain filtering via package-scoped
+        // `queryIntentActivities(intent.setPackage(pkg))`. Because `setPackage` makes the
+        // intent package-explicit, Android evaluates each app's actual `<intent-filter>`
+        // (host + path/prefix/pattern) without hiding unverified non-browser apps.
+        val candidatePackages = linkedSetOf<String>()
+        for (app in knownApps) {
+            if (app.packageName in browserPackages) continue
+            if (app.domains.any {
+                    AppLinksParser.hostMatchesDomain(urlHost, it.domain) ||
+                        AppLinksParser.hostRelatedToDomain(urlHost, it.domain)
+                }
+            ) {
+                candidatePackages.add(app.packageName)
+            }
+        }
+        // Also scan installed non-browser third-party apps (catches apps not yet in knownApps
+        // or when Test link is opened before Shizuku connects).
+        for (pkg in queryLocalThirdPartyPackages()) {
+            if (pkg !in browserPackages) {
+                candidatePackages.add(pkg)
+            }
+        }
+
+        for (pkg in candidatePackages) {
+            coroutineContext.ensureActive()
+            val pkgIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                setPackage(pkg)
+            }
+            val matches = queryActivitiesCompat(pm, pkgIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .ifEmpty { queryActivitiesCompat(pm, pkgIntent, 0) }
+            val best = matches.firstOrNull() ?: continue
+            val actInfo = best.activityInfo ?: continue
+            val label = runCatching { best.loadLabel(pm).toString() }.getOrNull()
+                ?.takeIf { it.isNotBlank() } ?: resolveAppLabel(pkg)
+            recordHandler(pkg, actInfo.name.orEmpty(), label)
+        }
+
+        // Refresh live App Links state for matched non-browser apps that were not in knownApps.
+        val enrichedHandlers = handlersMap.values.map { handler ->
+            if (!handler.isBrowser && handler.linkHandlingAllowed == null) {
+                val liveInfo = inspectPackageLinksInternal(
+                    packageName = handler.packageName,
+                    thirdPartyPackages = cachedThirdPartyPackages,
+                    allowDumpsysFallback = false,
+                    recordLog = false
+                ).getOrNull()
+                if (liveInfo != null) {
+                    handler.copy(
+                        linkHandlingAllowed = liveInfo.linkHandlingAllowed,
+                        matchedDomainEntry = findBestMatchingDomainEntry(liveInfo, urlHost)
+                    )
+                } else {
+                    handler
+                }
+            } else {
+                handler
+            }
+        }
+
+        val enrichedByPkg = enrichedHandlers.associateBy { it.packageName }
         val defaultHandler = when {
             defaultPkg == null -> null
             defaultPkg in SYSTEM_RESOLVER_PACKAGES -> ResolvedLinkHandler(
@@ -699,26 +1153,40 @@ class AppLinksRepository(
                 isDefault = true,
                 isSystemChooser = true
             )
-            handlersMap.containsKey(defaultPkg) -> handlersMap[defaultPkg]
+            enrichedByPkg.containsKey(defaultPkg) -> enrichedByPkg[defaultPkg]
             else -> ResolvedLinkHandler(
                 packageName = defaultPkg,
                 activityName = defaultActivity,
                 appLabel = resolveAppLabel(defaultPkg),
-                isDefault = true
+                isDefault = true,
+                isBrowser = defaultPkg in browserPackages
             )
         }
 
-        val sortedHandlers = handlersMap.values.sortedWith(
-            compareByDescending<ResolvedLinkHandler> { it.isDefault }
+        // Sort matching dedicated apps first (default -> active -> label), then browsers.
+        val sortedHandlers = enrichedHandlers.sortedWith(
+            compareBy<ResolvedLinkHandler> { if (it.isBrowser) 1 else 0 }
+                .thenByDescending { it.isDefault }
+                .thenByDescending { it.isDomainActiveForHost }
                 .thenBy { it.appLabel.lowercase(Locale.ROOT) }
+        )
+
+        val appHandlers = sortedHandlers.filter { !it.isBrowser && !it.isSystemChooser }
+        val diagnosis = AppLinksParser.diagnoseTestLink(
+            urlHost = urlHost,
+            defaultHandler = defaultHandler,
+            appHandlers = appHandlers,
+            knownApps = knownApps
         )
 
         Result.success(
             LinkTestResult(
                 normalizedUrl = normalized,
+                host = urlHost,
                 resolvedComponentByPm = pmComponent,
                 defaultHandler = defaultHandler,
-                handlers = sortedHandlers
+                handlers = sortedHandlers,
+                diagnosis = diagnosis
             )
         )
     }
@@ -746,16 +1214,7 @@ class AppLinksRepository(
             }
 
             if (entry.forceApproved && entry.linkHandlingAllowed) {
-                val approveRes = shizuku.runCommand(
-                    arrayOf("pm", "set-app-links", "--package", entry.packageName, "2", "all"),
-                    recordLog = false
-                )
-                if (approveRes.getOrNull()?.isSuccess != true) {
-                    shizuku.runCommand(
-                        arrayOf("pm", "set-app-links", "--package", entry.packageName, "1", "all"),
-                        recordLog = false
-                    )
-                }
+                approveDomainWithStateFallback(entry.packageName, "all")
             }
 
             if (entry.enabledDomains.isNotEmpty()) {

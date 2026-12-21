@@ -79,8 +79,8 @@ KEY_PASSWORD="..." \
 
 ## Credits
 
+- Created by **Mazen_v500**.
 - Powered by **[Shizuku](https://github.com/RikkaApps/Shizuku)** by **RikkaApps**.
-- Created through **Vibe Coding** with **Gemini Neon**.
 
 ---
 

@@ -36,6 +36,7 @@ import com.linkfix.app.shizuku.ShizukuManager
 import com.linkfix.app.shizuku.ShizukuStatus
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 data class LinkFixUiState(
     val shizukuStatus: ShizukuStatus = ShizukuStatus.Checking,
@@ -80,43 +82,19 @@ data class LinkFixUiState(
         get() = AppLinksParser.findMatchedSharedDomain(searchQuery, claimsByDomain)
 
     val filteredApps: List<AppLinkInfo>
-        get() {
-            val q = searchQuery.trim().lowercase(Locale.ROOT)
-            val matched = apps.filter { app ->
-                val matchesFilter = when (selectedFilter) {
-                    AppFilter.USER_APPS -> !app.isSystemApp
-                    AppFilter.ALL -> true
-                    AppFilter.UNVERIFIED -> app.hasAnyUnverified
-                    AppFilter.CONFLICTS -> conflictsByPackage.containsKey(app.packageName)
-                }
-                if (!matchesFilter) return@filter false
-                if (q.isEmpty()) return@filter true
-
-                app.appLabel.lowercase(Locale.ROOT).contains(q) ||
-                    app.packageName.lowercase(Locale.ROOT).contains(q) ||
-                    app.domains.any { it.domain.lowercase(Locale.ROOT).contains(q) }
-            }
-            return AppLinksParser.sortAppsByPriority(
-                apps = matched,
-                conflictsByPackage = conflictsByPackage,
-                prioritizeUserApps = selectedFilter == AppFilter.ALL
-            )
-        }
+        get() = AppLinksParser.filterAndSortApps(
+            apps = apps,
+            conflictsByPackage = conflictsByPackage,
+            selectedFilter = selectedFilter,
+            rawQuery = searchQuery
+        )
 
     val matchingUnlistedUserApps: List<InstalledUserApp>
-        get() {
-            val q = searchQuery.trim().lowercase(Locale.ROOT)
-            if (q.length < 2) return emptyList()
-            val known = apps.mapTo(HashSet()) { it.packageName }
-            return installedUserApps
-                .filter { app ->
-                    app.packageName !in known && (
-                        app.appLabel.lowercase(Locale.ROOT).contains(q) ||
-                            app.packageName.lowercase(Locale.ROOT).contains(q)
-                        )
-                }
-                .take(20)
-        }
+        get() = AppLinksParser.filterUnlistedApps(
+            installedUserApps = installedUserApps,
+            knownPackages = apps.mapTo(HashSet()) { it.packageName },
+            rawQuery = searchQuery
+        )
 }
 
 class LinkFixViewModel(application: Application) : AndroidViewModel(application) {
@@ -126,6 +104,8 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     private val initialPrefs = preferences.read()
     private val shizukuManager = ShizukuManager(appContext, initialPrefs.shellLogsEnabled)
     private val repository = AppLinksRepository(appContext, shizukuManager)
+    private val refreshGeneration = AtomicLong(0L)
+    private var refreshJob: Job? = null
 
     private val internalState = MutableStateFlow(
         LinkFixUiState(
@@ -172,7 +152,10 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         shizukuManager.start()
         viewModelScope.launch(safeHandler) {
             shizukuManager.status.collect { status ->
-                if (status is ShizukuStatus.Ready && internalState.value.apps.isEmpty()) {
+                if (status is ShizukuStatus.Ready &&
+                    internalState.value.apps.isEmpty() &&
+                    refreshJob?.isActive != true
+                ) {
                     refreshApps()
                 }
             }
@@ -270,7 +253,9 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         }
         viewModelScope.launch(safeHandler) {
             internalState.update { it.copy(isTestingLink = true, testLinkError = null) }
-            val result = runCatching { repository.testLink(raw) }.getOrElse { Result.failure(it) }
+            val knownApps = internalState.value.apps
+            val result = runCatching { repository.testLink(raw, knownApps) }
+                .getOrElse { Result.failure(it) }
             result
                 .onSuccess { res ->
                     internalState.update {
@@ -378,7 +363,9 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshApps(isPullToRefresh: Boolean = false) {
-        viewModelScope.launch(safeHandler) {
+        val generation = refreshGeneration.incrementAndGet()
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch(safeHandler) {
             internalState.update {
                 if (isPullToRefresh && it.apps.isNotEmpty()) {
                     it.copy(isRefreshing = true)
@@ -387,6 +374,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             val result = runCatching { repository.loadAllAppLinks() }.getOrElse { Result.failure(it) }
+            if (generation != refreshGeneration.get()) return@launch
 
             result
                 .onSuccess { bundle ->
@@ -542,10 +530,7 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
             str(R.string.msg_domain_disabled, domain)
         }
         runAction(packagesToReload = listOf(app.packageName), fallbackSuccess = fallback) {
-            if (enabled && !app.linkHandlingAllowed) {
-                repository.setLinkHandlingAllowed(app.packageName, true)
-            }
-            repository.setDomainsUserSelection(app.packageName, listOf(domain), enabled)
+            repository.setSingleDomainState(app.packageName, domain, enabled)
         }
     }
 

@@ -155,6 +155,14 @@ fun AppListScreen(
         }
     }
 
+    // Reset scroll position to the top whenever searchQuery or selectedFilter changes
+    // so filtered results are never left scrolled off-screen.
+    LaunchedEffect(state.searchQuery, state.selectedFilter) {
+        listState.scrollToItem(0)
+        gridState.scrollToItem(0)
+        topAppBarState.contentOffset = 0f
+    }
+
     LaunchedEffect(isCompactHeight, isCompactSearchOpen) {
         if (isCompactHeight && isCompactSearchOpen) {
             compactSearchFocusRequester.requestFocus()
@@ -239,6 +247,7 @@ fun AppListScreen(
     val unlistedMatches = state.matchingUnlistedUserApps
     val matchedSharedDomain = state.matchedSharedDomain
     val trimmedQuery = state.searchQuery.trim()
+    val showSystemBadges = trimmedQuery.isNotEmpty() || state.selectedFilter == AppFilter.ALL
     val canInspectQueryDirectly = InputValidator.isValidPackageName(trimmedQuery) &&
         state.apps.none { it.packageName == trimmedQuery }
     val userAppCount = state.apps.count { !it.isSystemApp }
@@ -593,6 +602,7 @@ fun AppListScreen(
                                         AppLinkCard(
                                             app = app,
                                             hasConflict = hasConflict,
+                                            showSystemBadge = showSystemBadges,
                                             isSelected = app.packageName == selectedPackageName,
                                             onClick = { onAppClick(app.packageName) },
                                             modifier = Modifier.animateItem()
@@ -694,6 +704,7 @@ fun AppListScreen(
                                         AppLinkCard(
                                             app = app,
                                             hasConflict = hasConflict,
+                                            showSystemBadge = showSystemBadges,
                                             isSelected = app.packageName == selectedPackageName,
                                             onClick = { onAppClick(app.packageName) },
                                             modifier = Modifier.animateItem()
@@ -962,6 +973,7 @@ private fun SharedDomainCompareBanner(
 private fun AppLinkCard(
     app: AppLinkInfo,
     hasConflict: Boolean,
+    showSystemBadge: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -1054,6 +1066,12 @@ private fun AppLinkCard(
                     } else if (app.unverifiedCount > 0) {
                         StatusPill(
                             text = stringResource(R.string.badge_unverified_single),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else if (showSystemBadge && app.isSystemApp) {
+                        StatusPill(
+                            text = stringResource(R.string.badge_system),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )

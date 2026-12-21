@@ -10,18 +10,18 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Bottom-left mint rounded-square ring -->
+    <!-- Bottom-left mint rounded-square ring (42x42 centered inside 66dp safe circle) -->
     <path
-        android:pathData="M37.56,46.54 L54.81,46.54 A6.65,6.65 0 0,1 61.46,53.19 L61.46,70.44 A6.65,6.65 0 0,1 54.81,77.09 L37.56,77.09 A6.65,6.65 0 0,1 30.91,70.44 L30.91,53.19 A6.65,6.65 0 0,1 37.56,46.54 Z"
-        android:strokeWidth="7.81"
+        android:pathData="M41.21,48.2 L54.63,48.2 A5.17,5.17 0 0,1 59.8,53.37 L59.8,66.79 A5.17,5.17 0 0,1 54.63,71.96 L41.21,71.96 A5.17,5.17 0 0,1 36.04,66.79 L36.04,53.37 A5.17,5.17 0 0,1 41.21,48.2 Z"
+        android:strokeWidth="6.08"
         android:fillColor="#00000000">
         <aapt:attr name="android:strokeColor">
             <gradient
                 android:type="linear"
-                android:startX="27"
-                android:startY="81"
-                android:endX="65.37"
-                android:endY="42.63">
+                android:startX="33"
+                android:startY="75"
+                android:endX="62.84"
+                android:endY="45.16">
                 <item android:offset="0.0" android:color="#FF70E1A8" />
                 <item android:offset="0.55" android:color="#FF7CE7B5" />
                 <item android:offset="1.0" android:color="#FF8CEEC3" />
@@ -30,14 +30,14 @@
     </path>
 
     <!-- Top-right emerald rounded square -->
-    <path android:pathData="M53.19,27 L70.44,27 A10.56,10.56 0 0,1 81,37.56 L81,54.81 A10.56,10.56 0 0,1 70.44,65.37 L53.19,65.37 A10.56,10.56 0 0,1 42.63,54.81 L42.63,37.56 A10.56,10.56 0 0,1 53.19,27 Z">
+    <path android:pathData="M53.37,33 L66.79,33 A8.21,8.21 0 0,1 75,41.21 L75,54.63 A8.21,8.21 0 0,1 66.79,62.84 L53.37,62.84 A8.21,8.21 0 0,1 45.16,54.63 L45.16,41.21 A8.21,8.21 0 0,1 53.37,33 Z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="linear"
-                android:startX="42.63"
-                android:startY="65.37"
-                android:endX="81"
-                android:endY="27">
+                android:startX="45.16"
+                android:startY="62.84"
+                android:endX="75"
+                android:endY="33">
                 <item android:offset="0.0" android:color="#FF13BA66" />
                 <item android:offset="0.55" android:color="#FF1CCA77" />
                 <item android:offset="1.0" android:color="#FF24D381" />
@@ -47,17 +47,17 @@
 
     <!-- Frosted cyan-to-white overlap highlight where the ring crosses behind the emerald tile -->
     <group>
-        <clip-path android:pathData="M53.19,27 L70.44,27 A10.56,10.56 0 0,1 81,37.56 L81,54.81 A10.56,10.56 0 0,1 70.44,65.37 L53.19,65.37 A10.56,10.56 0 0,1 42.63,54.81 L42.63,37.56 A10.56,10.56 0 0,1 53.19,27 Z" />
+        <clip-path android:pathData="M53.37,33 L66.79,33 A8.21,8.21 0 0,1 75,41.21 L75,54.63 A8.21,8.21 0 0,1 66.79,62.84 L53.37,62.84 A8.21,8.21 0 0,1 45.16,54.63 L45.16,41.21 A8.21,8.21 0 0,1 53.37,33 Z" />
         <path
-            android:pathData="M37.56,46.54 L54.81,46.54 A6.65,6.65 0 0,1 61.46,53.19 L61.46,70.44 A6.65,6.65 0 0,1 54.81,77.09 L37.56,77.09 A6.65,6.65 0 0,1 30.91,70.44 L30.91,53.19 A6.65,6.65 0 0,1 37.56,46.54 Z"
-            android:strokeWidth="7.81"
+            android:pathData="M41.21,48.2 L54.63,48.2 A5.17,5.17 0 0,1 59.8,53.37 L59.8,66.79 A5.17,5.17 0 0,1 54.63,71.96 L41.21,71.96 A5.17,5.17 0 0,1 36.04,66.79 L36.04,53.37 A5.17,5.17 0 0,1 41.21,48.2 Z"
+            android:strokeWidth="6.08"
             android:fillColor="#00000000">
             <aapt:attr name="android:strokeColor">
                 <gradient
                     android:type="radial"
-                    android:centerX="61.78"
-                    android:centerY="46.29"
-                    android:gradientRadius="20.77">
+                    android:centerX="60.05"
+                    android:centerY="48"
+                    android:gradientRadius="16.15">
                     <item android:offset="0.0" android:color="#FFFFFFFF" />
                     <item android:offset="0.45" android:color="#FFA6F3F6" />
                     <item android:offset="1.0" android:color="#FF78E9E4" />
@@ -69,5 +69,5 @@
     <!-- Crisp white north-east launch arrow -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M60.79,36.15 L69.49,36.15 A2.36,2.36 0 0,1 71.85,38.51 L71.85,47.21 A2.36,2.36 0 0,1 67.13,47.21 L67.13,44.21 L57.64,53.7 A2.36,2.36 0 0,1 54.3,50.36 L63.79,40.87 L60.79,40.87 A2.36,2.36 0 0,1 60.79,36.15 Z" />
+        android:pathData="M59.28,40.12 L66.05,40.12 A1.83,1.83 0 0,1 67.88,41.95 L67.88,48.72 A1.83,1.83 0 0,1 64.21,48.72 L64.21,46.38 L56.83,53.76 A1.83,1.83 0 0,1 54.24,51.17 L61.62,43.79 L59.28,43.79 A1.83,1.83 0 0,1 59.28,40.12 Z" />
 </vector>

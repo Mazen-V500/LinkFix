@@ -12,6 +12,7 @@ package com.linkfix.app.ui.components
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,6 +20,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -82,6 +86,8 @@ import com.linkfix.app.R
 import com.linkfix.app.model.BackupImportSummary
 import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.LinkTestResult
+import com.linkfix.app.model.ResolvedLinkHandler
+import com.linkfix.app.model.TestLinkDiagnosis
 import com.linkfix.app.security.InputValidator
 import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
 
@@ -122,11 +128,57 @@ fun launchPackage(context: Context, packageName: String): Boolean {
     }.getOrDefault(false)
 }
 
+internal fun resolveFullActivityClassName(packageName: String, activityName: String): String {
+    val trimmed = activityName.trim()
+    return if (trimmed.startsWith(".")) packageName + trimmed else trimmed
+}
+
 fun openExternalHttpUrl(context: Context, rawUrl: String): Boolean {
     val safeUrl = InputValidator.normalizeAndValidateHttpUrl(rawUrl) ?: return false
     return runCatching {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+}
+
+/**
+ * Launches the exact verbatim URL directly into a specific matched app's `Activity`
+ * (`ComponentName`) so users can test deep-link sub-link navigation in that app
+ * independently of system default routing. Falls back to package-scoped `ACTION_VIEW`
+ * if the explicit component cannot be started directly.
+ */
+fun openUrlInComponent(
+    context: Context,
+    rawUrl: String,
+    packageName: String,
+    activityName: String
+): Boolean {
+    val safeUrl = InputValidator.normalizeAndValidateHttpUrl(rawUrl) ?: return false
+    if (!InputValidator.isValidPackageName(packageName)) return false
+    val uri = Uri.parse(safeUrl)
+
+    if (activityName.isNotBlank()) {
+        val fullClass = resolveFullActivityClassName(packageName, activityName)
+        val launchedDirect = runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                component = ComponentName(packageName, fullClass)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (launchedDirect) return true
+    }
+
+    return runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            setPackage(packageName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
@@ -352,7 +404,11 @@ fun DomainAppsSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class
+)
 @Composable
 fun TestLinkBottomSheet(
     input: String,
@@ -470,6 +526,10 @@ fun TestLinkBottomSheet(
 
             AnimatedVisibility(visible = result != null) {
                 val res = result ?: return@AnimatedVisibility
+                val appHandlers = res.appHandlers
+                val browserHandlers = res.browserHandlers
+                val defaultHandler = res.defaultHandler
+
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = stringResource(R.string.test_link_default_handler),
@@ -477,17 +537,22 @@ fun TestLinkBottomSheet(
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    val defaultHandler = res.defaultHandler
                     val cardColors = when {
                         defaultHandler == null -> CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         )
-                        defaultHandler.isSystemChooser -> CardDefaults.cardColors(
+                        defaultHandler.isSystemChooser || defaultHandler.isBrowser -> CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer
                         )
                         else -> CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer
                         )
+                    }
+                    val cardContentColor = when {
+                        defaultHandler == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                        defaultHandler.isSystemChooser || defaultHandler.isBrowser ->
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.onPrimaryContainer
                     }
 
                     Card(
@@ -515,50 +580,63 @@ fun TestLinkBottomSheet(
                                     Icon(
                                         imageVector = Icons.Rounded.WarningAmber,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = cardContentColor,
                                         modifier = Modifier.size(32.dp)
                                     )
                                     Text(
                                         text = stringResource(R.string.test_link_no_handler),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = cardContentColor
                                     )
                                 }
                                 defaultHandler.isSystemChooser -> {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        tint = cardContentColor,
                                         modifier = Modifier.size(32.dp)
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = defaultHandler.appLabel,
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            color = cardContentColor
                                         )
                                         Text(
                                             text = stringResource(R.string.test_link_system_chooser_desc),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            color = cardContentColor
                                         )
                                     }
                                 }
                                 else -> {
                                     AppIcon(packageName = defaultHandler.packageName, size = 44.dp)
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = defaultHandler.appLabel,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = defaultHandler.appLabel,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = cardContentColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (defaultHandler.isBrowser) {
+                                                StatusPill(
+                                                    text = stringResource(R.string.badge_browser),
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                         LtrContent {
                                             Text(
                                                 text = defaultHandler.packageName,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                                color = cardContentColor.copy(alpha = 0.85f),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -570,7 +648,7 @@ fun TestLinkBottomSheet(
                                                     text = component,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontFamily = FontFamily.Monospace,
-                                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                                                    color = cardContentColor.copy(alpha = 0.72f),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -578,11 +656,82 @@ fun TestLinkBottomSheet(
                                         }
                                     }
                                     Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
+                                        imageVector = if (defaultHandler.isBrowser) {
+                                            Icons.Rounded.Language
+                                        } else {
+                                            Icons.Rounded.CheckCircle
+                                        },
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        tint = cardContentColor
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    val diagnosisText = when (res.diagnosis) {
+                        TestLinkDiagnosis.DIRECT_TO_APP -> null
+                        TestLinkDiagnosis.NO_MATCHING_APP ->
+                            stringResource(R.string.test_link_no_matching_apps)
+                        TestLinkDiagnosis.LINK_HANDLING_DISABLED ->
+                            stringResource(R.string.test_link_diag_links_disabled)
+                        TestLinkDiagnosis.DOMAIN_NOT_APPROVED ->
+                            stringResource(R.string.test_link_diag_domain_not_approved, res.host)
+                        TestLinkDiagnosis.HOST_VARIANT_MISSING ->
+                            stringResource(R.string.test_link_diag_host_mismatch, res.host)
+                        TestLinkDiagnosis.COMPETING_HANDLERS ->
+                            stringResource(R.string.test_link_diag_competing, res.host)
+                        TestLinkDiagnosis.BROWSER_OVERRIDE -> {
+                            val activeApp = appHandlers.firstOrNull { it.isDomainActiveForHost }
+                                ?: appHandlers.firstOrNull()
+                            stringResource(
+                                R.string.test_link_diag_browser_override,
+                                activeApp?.appLabel ?: res.host,
+                                res.host
+                            )
+                        }
+                    }
+                    if (diagnosisText != null) {
+                        val isActionable = res.diagnosis != TestLinkDiagnosis.NO_MATCHING_APP
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (isActionable) {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isActionable) {
+                                        Icons.Rounded.WarningAmber
+                                    } else {
+                                        Icons.Rounded.Info
+                                    },
+                                    contentDescription = null,
+                                    tint = if (isActionable) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier
+                                        .padding(top = 1.dp)
+                                        .size(18.dp)
+                                )
+                                Text(
+                                    text = diagnosisText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isActionable) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
                             }
                         }
                     }
@@ -603,75 +752,169 @@ fun TestLinkBottomSheet(
                         Text(stringResource(R.string.test_link_launch))
                     }
 
-                    if (res.handlers.isNotEmpty()) {
+                    if (appHandlers.isNotEmpty()) {
                         Text(
-                            text = stringResource(R.string.test_link_all_handlers, res.handlers.size),
+                            text = stringResource(R.string.test_link_matching_apps, appHandlers.size),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            appHandlers.forEach { handler ->
+                                TestLinkHandlerRow(
+                                    handler = handler,
+                                    canInspect = canInspectPackages,
+                                    onInspect = { onInspectPackage(handler.packageName) },
+                                    onDirectLaunch = {
+                                        openUrlInComponent(
+                                            context = context,
+                                            rawUrl = res.normalizedUrl,
+                                            packageName = handler.packageName,
+                                            activityName = handler.activityName
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    if (browserHandlers.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.test_link_browsers, browserHandlers.size),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp)
                         )
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            res.handlers.forEach { handler ->
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .let { base ->
-                                            if (canInspectPackages) {
-                                                base.clickable { onInspectPackage(handler.packageName) }
-                                            } else {
-                                                base
-                                            }
-                                        }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        AppIcon(packageName = handler.packageName, size = 36.dp)
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = handler.appLabel,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            LtrContent {
-                                                Text(
-                                                    text = handler.packageName,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                        if (handler.isDefault) {
-                                            StatusPill(
-                                                text = stringResource(R.string.badge_default),
-                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                        }
-                                        if (canInspectPackages) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                            )
-                                        }
+                            browserHandlers.forEach { handler ->
+                                TestLinkHandlerRow(
+                                    handler = handler,
+                                    canInspect = canInspectPackages,
+                                    onInspect = { onInspectPackage(handler.packageName) },
+                                    onDirectLaunch = {
+                                        openUrlInComponent(
+                                            context = context,
+                                            rawUrl = res.normalizedUrl,
+                                            packageName = handler.packageName,
+                                            activityName = handler.activityName
+                                        )
                                     }
-                                }
+                                )
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TestLinkHandlerRow(
+    handler: ResolvedLinkHandler,
+    canInspect: Boolean,
+    onInspect: () -> Unit,
+    onDirectLaunch: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { base ->
+                if (canInspect) {
+                    base.clickable(onClick = onInspect)
+                } else {
+                    base
+                }
+            }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            AppIcon(packageName = handler.packageName, size = 38.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = handler.appLabel,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                LtrContent {
+                    Text(
+                        text = handler.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (handler.activityName.isNotBlank() && !handler.isBrowser) {
+                    val shortActivity = handler.activityName.substringAfterLast('.')
+                    LtrContent {
+                        Text(
+                            text = shortActivity,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                val hasBadges = handler.isDefault ||
+                    handler.matchedDomainEntry != null ||
+                    handler.linkHandlingAllowed == false
+                if (hasBadges) {
+                    Spacer(Modifier.height(5.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (handler.isDefault) {
+                            StatusPill(
+                                text = stringResource(R.string.badge_default),
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        if (handler.matchedDomainEntry != null) {
+                            DomainStatusPill(
+                                entry = handler.matchedDomainEntry,
+                                linkHandlingAllowed = handler.linkHandlingAllowed ?: true
+                            )
+                        } else if (handler.linkHandlingAllowed == false) {
+                            StatusPill(
+                                text = stringResource(R.string.domain_state_links_off),
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            IconButton(onClick = onDirectLaunch) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = stringResource(R.string.test_link_direct_open, handler.appLabel),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (canInspect) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(end = 6.dp)
+                )
             }
         }
     }

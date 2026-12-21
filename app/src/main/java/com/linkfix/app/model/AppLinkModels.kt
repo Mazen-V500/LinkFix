@@ -89,20 +89,44 @@ enum class AppFilter(@StringRes val labelRes: Int) {
     CONFLICTS(R.string.filter_conflicts)
 }
 
+enum class TestLinkDiagnosis {
+    DIRECT_TO_APP,
+    NO_MATCHING_APP,
+    LINK_HANDLING_DISABLED,
+    DOMAIN_NOT_APPROVED,
+    HOST_VARIANT_MISSING,
+    COMPETING_HANDLERS,
+    BROWSER_OVERRIDE
+}
+
 data class ResolvedLinkHandler(
     val packageName: String,
     val activityName: String,
     val appLabel: String,
     val isDefault: Boolean,
-    val isSystemChooser: Boolean = false
-)
+    val isSystemChooser: Boolean = false,
+    val isBrowser: Boolean = false,
+    val linkHandlingAllowed: Boolean? = null,
+    val matchedDomainEntry: DomainEntry? = null
+) {
+    val isDomainActiveForHost: Boolean
+        get() = linkHandlingAllowed == true && matchedDomainEntry?.isEffectivelyActive == true
+}
 
 data class LinkTestResult(
     val normalizedUrl: String,
+    val host: String,
     val resolvedComponentByPm: String?,
     val defaultHandler: ResolvedLinkHandler?,
-    val handlers: List<ResolvedLinkHandler>
-)
+    val handlers: List<ResolvedLinkHandler>,
+    val diagnosis: TestLinkDiagnosis = TestLinkDiagnosis.DIRECT_TO_APP
+) {
+    val appHandlers: List<ResolvedLinkHandler>
+        get() = handlers.filter { !it.isBrowser && !it.isSystemChooser }
+
+    val browserHandlers: List<ResolvedLinkHandler>
+        get() = handlers.filter { it.isBrowser }
+}
 
 data class BackupImportSummary(
     val restoredCount: Int,

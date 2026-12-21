@@ -96,7 +96,15 @@
     <string name="test_link_system_chooser">Android चयनकर्ता संवाद</string>
     <string name="test_link_system_chooser_desc">Android हर बार आपसे पूछेगा कि कौन-सा ऐप उपयोग करना है।</string>
     <string name="test_link_launch">लिंक खोलें</string>
-    <string name="test_link_all_handlers">सभी मिलान करने वाले ऐप (%1$d)</string>
+    <string name="test_link_matching_apps">मिलान करने वाले ऐप (%1$d)</string>
+    <string name="test_link_browsers">वेब ब्राउज़र (%1$d)</string>
+    <string name="test_link_direct_open">सीधे %1$s में खोलें</string>
+    <string name="test_link_no_matching_apps">किसी समर्पित ऐप ने इस URL के लिए इंटेंट फ़िल्टर घोषित नहीं किया है।</string>
+    <string name="test_link_diag_links_disabled">मिलान करने वाले ऐप में “समर्थित लिंक खोलें” बंद है, इसलिए Android ब्राउज़र खोलता है।</string>
+    <string name="test_link_diag_domain_not_approved">होस्ट %1$s किसी भी मिलान करने वाले ऐप पर सत्यापित या सक्षम नहीं है, इसलिए Android ब्राउज़र का उपयोग करता है।</string>
+    <string name="test_link_diag_host_mismatch">इंस्टॉल किए गए ऐप संबंधित होस्ट संभालते हैं, लेकिन विशेष रूप से %1$s को नहीं।</string>
+    <string name="test_link_diag_competing">एक से अधिक ऐप %1$s का दावा करते हैं। प्रतिस्पर्धी ऐप बंद करें या एक पसंदीदा ऐप चुनें।</string>
+    <string name="test_link_diag_browser_override">%1$s को %2$s के लिए सक्षम किया गया है, फिर भी Android ब्राउज़र खोल रहा है। “ज़बरदस्ती स्वीकृत करें” आज़माएँ या अपने डिफ़ॉल्ट ब्राउज़र व सिस्टम लिंक सेटिंग्स जाँचें।</string>
 
     <!-- Backup import/export -->
     <string name="import_summary_title">बैकअप पुनर्स्थापित</string>
@@ -169,7 +177,7 @@
     <string name="error_shizuku_exec_failed">Shizuku के ज़रिए कमांड नहीं चल सका; सुनिश्चित करें कि यह चल रहा है और अधिकृत है</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Gemini Neon के साथ Vibe Coding द्वारा निर्मित</string>
+    <string name="about_credit">Mazen_v500 द्वारा निर्मित</string>
     <string name="action_compare">तुलना करें</string>
     <string name="action_use">चुनें</string>
     <string name="badge_current">वर्तमान</string>
@@ -213,4 +221,6 @@
     <string name="settings_open_shizuku_subtitle">Shizuku ऐप खोलें</string>
     <string name="settings_shizuku_not_installed">इंस्टॉल नहीं है</string>
     <string name="settings_shizuku_repo_title">Shizuku GitHub रिपॉजिटरी</string>
+    <string name="badge_browser">ब्राउज़र</string>
+    <string name="error_domain_rejected_by_system">Android ने %1$s को लागू नहीं किया (संभवतः कोई अन्य ऐप इसके लिए पहले से सत्यापित है — पुनः असाइन करने के लिए डोमेन पर टैप करें)।</string>
 </resources>

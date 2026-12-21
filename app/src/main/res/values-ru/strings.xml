@@ -96,7 +96,15 @@
     <string name="test_link_system_chooser">Диалог выбора Android</string>
     <string name="test_link_system_chooser_desc">Android будет каждый раз спрашивать, какое приложение использовать.</string>
     <string name="test_link_launch">Открыть ссылку</string>
-    <string name="test_link_all_handlers">Все подходящие приложения (%1$d)</string>
+    <string name="test_link_matching_apps">Подходящие приложения (%1$d)</string>
+    <string name="test_link_browsers">Веб-браузеры (%1$d)</string>
+    <string name="test_link_direct_open">Открыть напрямую в %1$s</string>
+    <string name="test_link_no_matching_apps">Ни одно специализированное приложение не объявило фильтр intent для этого URL.</string>
+    <string name="test_link_diag_links_disabled">В подходящих приложениях отключён параметр «Открывать поддерживаемые ссылки», поэтому Android открывает браузер.</string>
+    <string name="test_link_diag_domain_not_approved">Хост %1$s не подтверждён и не включён ни в одном подходящем приложении, поэтому Android открывает браузер.</string>
+    <string name="test_link_diag_host_mismatch">Установленные приложения поддерживают похожие хосты, но не %1$s.</string>
+    <string name="test_link_diag_competing">Несколько приложений претендуют на %1$s. Отключите конкурирующие приложения или выберите одно предпочтительное.</string>
+    <string name="test_link_diag_browser_override">%1$s включено для %2$s, но Android всё равно открывает браузер. Попробуйте «Одобрить принудительно» или проверьте браузер по умолчанию и системные настройки ссылок.</string>
 
     <!-- Backup import/export -->
     <string name="import_summary_title">Резервная копия восстановлена</string>
@@ -169,7 +177,7 @@
     <string name="error_shizuku_exec_failed">Не удалось выполнить команду через Shizuku; убедитесь, что он запущен и авторизован</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Создано в формате Vibe Coding с помощью Gemini Neon</string>
+    <string name="about_credit">Создано Mazen_v500</string>
     <string name="action_compare">Сравнить</string>
     <string name="action_use">Выбрать</string>
     <string name="badge_current">Текущее</string>
@@ -213,4 +221,6 @@
     <string name="settings_open_shizuku_subtitle">Открыть приложение Shizuku</string>
     <string name="settings_shizuku_not_installed">Не установлено</string>
     <string name="settings_shizuku_repo_title">Репозиторий Shizuku на GitHub</string>
+    <string name="badge_browser">Браузер</string>
+    <string name="error_domain_rejected_by_system">Android не применил %1$s (возможно, для этого домена уже подтверждено другое приложение — нажмите на домен, чтобы переназначить его).</string>
 </resources>

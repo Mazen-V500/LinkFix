@@ -96,7 +96,15 @@
     <string name="test_link_system_chooser">Android 应用选择器</string>
     <string name="test_link_system_chooser_desc">Android 每次都会询问你要使用哪个应用。</string>
     <string name="test_link_launch">立即打开链接</string>
-    <string name="test_link_all_handlers">所有匹配的应用 (%1$d)</string>
+    <string name="test_link_matching_apps">匹配的应用 (%1$d)</string>
+    <string name="test_link_browsers">网页浏览器 (%1$d)</string>
+    <string name="test_link_direct_open">直接在 %1$s 中打开</string>
+    <string name="test_link_no_matching_apps">没有专用应用为此网址声明 Intent 过滤器。</string>
+    <string name="test_link_diag_links_disabled">匹配的应用已关闭“打开支持的链接”，因此 Android 会改为使用浏览器打开。</string>
+    <string name="test_link_diag_domain_not_approved">主机 %1$s 尚未在任何匹配的应用中验证或启用，因此 Android 会回退到浏览器。</string>
+    <string name="test_link_diag_host_mismatch">已安装的应用支持相关主机，但未明确声明 %1$s。</string>
+    <string name="test_link_diag_competing">多个应用声明了 %1$s。请停用冲突应用或指定一个首选应用。</string>
+    <string name="test_link_diag_browser_override">%1$s 已为 %2$s 启用，但 Android 仍跳转至浏览器。请尝试“强制批准”，或检查默认浏览器与系统链接设置。</string>
 
     <!-- Backup import/export -->
     <string name="import_summary_title">备份已恢复</string>
@@ -169,7 +177,7 @@
     <string name="error_shizuku_exec_failed">无法通过 Shizuku 执行命令；请确保其正在运行并已授权</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">使用 Gemini Neon 通过 Vibe Coding 创建</string>
+    <string name="about_credit">由 Mazen_v500 开发</string>
     <string name="action_compare">对比</string>
     <string name="action_use">使用</string>
     <string name="badge_current">当前</string>
@@ -213,4 +221,6 @@
     <string name="settings_open_shizuku_subtitle">打开 Shizuku 应用</string>
     <string name="settings_shizuku_not_installed">未安装</string>
     <string name="settings_shizuku_repo_title">Shizuku GitHub 仓库</string>
+    <string name="badge_browser">浏览器</string>
+    <string name="error_domain_rejected_by_system">Android 未应用 %1$s（可能已有其他应用通过该域名验证 — 点击该域名可重新指定）。</string>
 </resources>

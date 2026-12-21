@@ -54,6 +54,16 @@ data class ShellResult(
     val stdout: String,
     val stderr: String = ""
 ) {
+    companion object {
+        private val MUTATION_ERROR_LINE = Regex(
+            "^(?:Error\\b|Failure\\b|Exception\\b|SecurityException\\b|IllegalArgumentException\\b|" +
+                "IllegalStateException\\b|Unknown package\\b|Unknown command\\b|Unknown option\\b|" +
+                "Invalid\\s+(?:state|user|package|domain|option|argument)\\b|" +
+                "Not allowed\\b|Permission denial\\b|Failed to\\b|Usage:)",
+            RegexOption.IGNORE_CASE
+        )
+    }
+
     val combinedOutput: String
         get() = listOf(stdout.trim(), stderr.trim())
             .filter { it.isNotEmpty() }
@@ -61,6 +71,19 @@ data class ShellResult(
 
     val isSuccess: Boolean
         get() = exitCode == 0
+
+    /**
+     * `pm` App Links mutation commands sometimes print `Error:` / `Unknown package`
+     * while still exiting with status 0 on Android 12–17 OEM builds.
+     */
+    val hasMutationErrorOutput: Boolean
+        get() = combinedOutput.lineSequence().any { line ->
+            val trimmed = line.trim()
+            trimmed.isNotEmpty() && MUTATION_ERROR_LINE.containsMatchIn(trimmed)
+        }
+
+    val isMutationSuccess: Boolean
+        get() = exitCode == 0 && !hasMutationErrorOutput
 }
 
 class ShizukuManager(
@@ -231,14 +254,15 @@ class ShizukuManager(
     }
 
     fun refreshStatus() {
-        if (!isShizukuInstalled()) {
-            _status.value = ShizukuStatus.NotInstalled
-            return
-        }
-
+        // Check binder reachability before checking the Shizuku package so Sui and
+        // compatible Shizuku forks work without requiring moe.shizuku.privileged.api.
         val alive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         if (!alive) {
-            _status.value = ShizukuStatus.NotRunning
+            _status.value = if (isShizukuInstalled()) {
+                ShizukuStatus.NotRunning
+            } else {
+                ShizukuStatus.NotInstalled
+            }
             return
         }
 

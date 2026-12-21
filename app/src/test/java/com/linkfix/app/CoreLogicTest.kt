@@ -13,15 +13,22 @@ package com.linkfix.app
 import androidx.compose.ui.graphics.luminance
 import com.linkfix.app.data.AppLinksParser
 import com.linkfix.app.data.BackupCodec
+import com.linkfix.app.model.AppFilter
 import com.linkfix.app.model.AppLinkInfo
 import com.linkfix.app.model.DomainEntry
+import com.linkfix.app.model.InstalledUserApp
+import com.linkfix.app.model.ResolvedLinkHandler
+import com.linkfix.app.model.TestLinkDiagnosis
 import com.linkfix.app.security.InputValidator
+import com.linkfix.app.shizuku.ShellResult
+import com.linkfix.app.ui.components.resolveFullActivityClassName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class CoreLogicTest {
 
@@ -625,5 +632,324 @@ class CoreLogicTest {
         assertFalse(state.expanded)
         assertFalse(state.isDragScrubbing)
         assertNull(state.hoveredItemId)
+    }
+
+    @Test
+    fun search_crossesActiveFiltersAndHandlesUnicodeArabicWhitespaceAndUrls() {
+        val systemYt = AppLinkInfo(
+            packageName = "com.google.android.youtube",
+            appLabel = "YouTube",
+            isSystemApp = true,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("youtu.be", "verified"))
+        )
+        val userX = AppLinkInfo(
+            packageName = "com.twitter.android",
+            appLabel = "X",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(
+                DomainEntry("x.com", "1024"),
+                DomainEntry("twitter.com", "1024")
+            )
+        )
+        val arabicApp = AppLinkInfo(
+            packageName = "com.example.arabic",
+            appLabel = "أحمد للمقهى والمكتبة",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("arabic.example", "verified"))
+        )
+        val frenchApp = AppLinkInfo(
+            packageName = "com.example.cafe",
+            appLabel = "Café Express",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("cafe.example", "verified"))
+        )
+
+        val apps = listOf(systemYt, userX, arabicApp, frenchApp)
+        val conflicts = AppLinksParser.computeConflicts(apps)
+
+        // Blank query respects selectedFilter (My apps excludes system apps)
+        val myApps = AppLinksParser.filterAndSortApps(apps, conflicts, AppFilter.USER_APPS, "   ")
+        assertFalse(myApps.any { it.packageName == "com.google.android.youtube" })
+
+        // Non-empty query searches across ALL apps even while on My apps or Conflicts
+        val ytFromMyApps = AppLinksParser.filterAndSortApps(apps, conflicts, AppFilter.USER_APPS, "  YouTube\u00A0 ")
+        assertEquals(listOf("com.google.android.youtube"), ytFromMyApps.map { it.packageName })
+
+        val ytFromConflicts = AppLinksParser.filterAndSortApps(apps, conflicts, AppFilter.CONFLICTS, "youtube")
+        assertEquals(listOf("com.google.android.youtube"), ytFromConflicts.map { it.packageName })
+
+        // Pasting a full sub-link URL finds apps declaring that host
+        val fromFullUrl = AppLinksParser.filterAndSortApps(
+            apps,
+            conflicts,
+            AppFilter.USER_APPS,
+            "https://x.com/Mazen_v500/status/123456789?s=20"
+        )
+        assertEquals(listOf("com.twitter.android"), fromFullUrl.map { it.packageName })
+
+        // Arabic normalization (Alef/Yeh/Ta-Marbuta/tashkeel/tatweel) and Latin accents
+        val arMatch = AppLinksParser.filterAndSortApps(
+            apps,
+            conflicts,
+            AppFilter.ALL,
+            "احمد   للمقهي والمكتبه"
+        )
+        assertEquals(listOf("com.example.arabic"), arMatch.map { it.packageName })
+        assertEquals("تطبيق", AppLinksParser.normalizeSearchText("تَطْـبِيـق"))
+
+        val frMatch = AppLinksParser.filterAndSortApps(apps, conflicts, AppFilter.ALL, "cafe express")
+        assertEquals(listOf("com.example.cafe"), frMatch.map { it.packageName })
+
+        // Unlisted user apps search excludes already-known packages and normalizes Arabic
+        val unlisted = AppLinksParser.filterUnlistedApps(
+            installedUserApps = listOf(
+                InstalledUserApp("com.example.arabic", "أحمد للمقهى"),
+                InstalledUserApp("com.example.extra", "إعدادات متقدمة")
+            ),
+            knownPackages = setOf("com.example.arabic"),
+            rawQuery = "اعدادات"
+        )
+        assertEquals(listOf("com.example.extra"), unlisted.map { it.packageName })
+        assertTrue(
+            AppLinksParser.filterUnlistedApps(
+                installedUserApps = listOf(InstalledUserApp("com.example.extra", "Extra")),
+                knownPackages = emptySet(),
+                rawQuery = "e"
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun parser_isolatesTargetUserIdAndPreservesWildcardsAndAndroid15RelativeGroups() {
+        val multiUserOutput = """
+            com.twitter.android:
+              ID: 9999
+              Domain verification state:
+                x.com: 1024
+              User 0:
+                Verification link handling allowed: true
+                Selection state:
+                  Enabled:
+                    x.com
+              User 10:
+                Verification link handling allowed: false
+                Selection state:
+                  Disabled:
+                    x.com
+              User 999:
+                Verification link handling allowed: false
+                Selection state:
+                  Disabled:
+                    x.com
+        """.trimIndent()
+
+        val user0 = AppLinksParser.parse(multiUserOutput, targetUserId = "0").single()
+        assertTrue(user0.linkHandlingAllowed)
+        assertTrue(user0.domains.single { it.domain == "x.com" }.isUserEnabled)
+        assertFalse(user0.domains.single { it.domain == "x.com" }.isUserDisabled)
+
+        val user10 = AppLinksParser.parse(multiUserOutput, targetUserId = "10").single()
+        assertFalse(user10.linkHandlingAllowed)
+        assertFalse(user10.domains.single { it.domain == "x.com" }.isUserEnabled)
+        assertTrue(user10.domains.single { it.domain == "x.com" }.isUserDisabled)
+
+        // Android 15+ dumpsys with WILD leading-dot authorities and nested UriRelativeFilterGroups
+        val dumpsysAndroid15 = """
+            Activity Resolver Table:
+              Schemes:
+                https:
+                  1111 com.twitter.android/.UrlInterpreterActivity filter 2222
+                    Action: "android.intent.action.VIEW"
+                    Category: "android.intent.category.DEFAULT"
+                    Category: "android.intent.category.BROWSABLE"
+                    Scheme: "https"
+                    Authority: "x.com": -1
+                    Authority: ".twitter.com": -1 WILD
+                    UriRelativeFilterGroups:
+                      Group: ALLOW
+                        Path: "/status/"
+                  3333 com.twitter.android/.DeepLinkActivity filter 4444
+                    Scheme: "https"
+                    Authority: "mobile.x.com": -1
+                twitter:
+                  5555 com.twitter.android/.CustomScheme filter 6666
+                    Scheme: "twitter"
+                    Authority: "internal.only": -1
+        """.trimIndent()
+
+        val hosts = AppLinksParser.extractWebHostsFromDumpsys(dumpsysAndroid15)
+        assertEquals(listOf("*.twitter.com", "mobile.x.com", "x.com"), hosts)
+
+        val discovered = AppLinksParser.extractWebLinkPackagesFromResolvers(
+            dumpsysAndroid15,
+            setOf("com.twitter.android")
+        )
+        assertEquals(
+            listOf("*.twitter.com", "mobile.x.com", "x.com"),
+            discovered["com.twitter.android"]
+        )
+    }
+
+    @Test
+    fun testLink_commandAllowlistQueryParsingHostMatchingAndAllDiagnoses() {
+        assertEquals("x.com", InputValidator.extractHostFromUrl("HTTPS://X.COM/User/status/123?s=46#top"))
+        assertEquals("youtu.be", InputValidator.extractHostFromUrl("youtu.be/dQw4w9WgXcQ"))
+        assertNull(InputValidator.extractHostFromUrl("javascript:alert(1)"))
+
+        assertTrue(
+            InputValidator.isAllowedCommand(
+                arrayOf(
+                    "pm", "query-activities", "--brief", "--user", "0",
+                    "-a", "android.intent.action.VIEW",
+                    "-c", "android.intent.category.BROWSABLE",
+                    "-d", "https://x.com/user/status/123"
+                )
+            )
+        )
+        assertEquals(
+            listOf(
+                "com.twitter.android/.UrlInterpreterActivity",
+                "com.android.chrome/com.google.android.apps.chrome.Main"
+            ),
+            AppLinksParser.parseQueryActivitiesOutput(
+                """
+                    priority=0 preferredOrder=0 match=0x208000
+                    com.twitter.android/.UrlInterpreterActivity
+                    priority=-1 preferredOrder=0 match=0x208000
+                    com.android.chrome/com.google.android.apps.chrome.Main
+                    No activity found
+                """.trimIndent()
+            )
+        )
+
+        assertEquals(
+            "com.twitter.android.UrlInterpreterActivity",
+            resolveFullActivityClassName("com.twitter.android", ".UrlInterpreterActivity")
+        )
+        assertEquals(
+            "com.google.android.apps.chrome.Main",
+            resolveFullActivityClassName("com.android.chrome", "com.google.android.apps.chrome.Main")
+        )
+
+        assertTrue(AppLinksParser.hostMatchesDomain("x.com", "x.com"))
+        assertTrue(AppLinksParser.hostMatchesDomain("mobile.x.com", "*.x.com"))
+        assertFalse(AppLinksParser.hostMatchesDomain("x.com", "*.x.com"))
+        assertTrue(AppLinksParser.hostRelatedToDomain("www.x.com", "x.com"))
+        assertTrue(AppLinksParser.hostRelatedToDomain("mobile.x.com", "x.com"))
+
+        val chrome = ResolvedLinkHandler(
+            packageName = "com.android.chrome",
+            activityName = "com.google.android.apps.chrome.Main",
+            appLabel = "Chrome",
+            isDefault = true,
+            isBrowser = true
+        )
+        val xActive = ResolvedLinkHandler(
+            packageName = "com.twitter.android",
+            activityName = ".UrlInterpreterActivity",
+            appLabel = "X",
+            isDefault = true,
+            isBrowser = false,
+            linkHandlingAllowed = true,
+            matchedDomainEntry = DomainEntry("x.com", "approved")
+        )
+        val xUnapproved = xActive.copy(
+            isDefault = false,
+            matchedDomainEntry = DomainEntry("x.com", "1024")
+        )
+        val xDisabled = xActive.copy(
+            isDefault = false,
+            linkHandlingAllowed = false
+        )
+        val xKnown = AppLinkInfo(
+            packageName = "com.twitter.android",
+            appLabel = "X",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("x.com", "1024"))
+        )
+
+        assertEquals(
+            TestLinkDiagnosis.DIRECT_TO_APP,
+            AppLinksParser.diagnoseTestLink("x.com", xActive, listOf(xActive), listOf(xKnown))
+        )
+        assertEquals(
+            TestLinkDiagnosis.NO_MATCHING_APP,
+            AppLinksParser.diagnoseTestLink("unknown.example", chrome, emptyList(), listOf(xKnown))
+        )
+        assertEquals(
+            TestLinkDiagnosis.HOST_VARIANT_MISSING,
+            AppLinksParser.diagnoseTestLink("m.x.com", chrome, emptyList(), listOf(xKnown))
+        )
+        assertEquals(
+            TestLinkDiagnosis.LINK_HANDLING_DISABLED,
+            AppLinksParser.diagnoseTestLink("x.com", chrome, listOf(xDisabled), listOf(xKnown.copy(linkHandlingAllowed = false)))
+        )
+        assertEquals(
+            TestLinkDiagnosis.DOMAIN_NOT_APPROVED,
+            AppLinksParser.diagnoseTestLink("x.com", chrome, listOf(xUnapproved), listOf(xKnown))
+        )
+        assertEquals(
+            TestLinkDiagnosis.BROWSER_OVERRIDE,
+            AppLinksParser.diagnoseTestLink(
+                "x.com",
+                chrome,
+                listOf(xActive.copy(isDefault = false)),
+                listOf(xKnown.copy(domains = listOf(DomainEntry("x.com", "approved"))))
+            )
+        )
+        val competingA = xKnown.copy(packageName = "com.a.x", domains = listOf(DomainEntry("x.com", "verified")))
+        val competingB = xKnown.copy(packageName = "com.b.x", domains = listOf(DomainEntry("x.com", "approved")))
+        assertEquals(
+            TestLinkDiagnosis.COMPETING_HANDLERS,
+            AppLinksParser.diagnoseTestLink("x.com", chrome, listOf(xActive.copy(isDefault = false)), listOf(competingA, competingB))
+        )
+    }
+
+    @Test
+    fun shellResult_detectsExitZeroMutationErrorsWithoutFalsePositives() {
+        assertTrue(ShellResult("pm set-app-links ...", 0, "").isMutationSuccess)
+        assertFalse(ShellResult("pm set-app-links ...", 1, "").isMutationSuccess)
+        assertFalse(ShellResult("pm set-app-links ...", 0, "Error: Unknown package: com.missing.app").isMutationSuccess)
+        assertFalse(ShellResult("pm set-app-links ...", 0, "Invalid state: 9").isMutationSuccess)
+        assertFalse(ShellResult("pm set-app-links ...", 0, "", "Permission denial: set-app-links").isMutationSuccess)
+        assertFalse(ShellResult("pm set-app-links ...", 0, "Usage: pm set-app-links ...").isMutationSuccess)
+        // Must not false-positive on legitimate `pm get-app-links` headers
+        assertFalse(
+            ShellResult(
+                "pm get-app-links --user 0",
+                0,
+                "com.example.app:\n  Invalid autoVerify domains:\n    bad.local"
+            ).hasMutationErrorOutput
+        )
+    }
+
+    @Test
+    fun repositoryStringsAndReadme_attributeMazenV500WithoutLegacyCredits() {
+        val resDir = listOf(File("src/main/res"), File("app/src/main/res")).first { it.isDirectory }
+        val stringFiles = resDir.listFiles { dir -> dir.isDirectory && dir.name.startsWith("values") }
+            .orEmpty()
+            .map { File(it, "strings.xml") }
+            .filter { it.isFile }
+        assertEquals(8, stringFiles.size)
+
+        val legacyPattern = Regex(
+            listOf("vi" + "be\\s*cod" + "ing", "gem" + "ini\\s*ne" + "on").joinToString("|"),
+            RegexOption.IGNORE_CASE
+        )
+        for (file in stringFiles) {
+            val content = file.readText()
+            assertFalse("Legacy credit found in ${file.path}", legacyPattern.containsMatchIn(content))
+            assertTrue("Missing Mazen_v500 attribution in ${file.path}", content.contains("Mazen_v500"))
+        }
+
+        val readme = listOf(File("../README.md"), File("README.md")).first { it.isFile }
+        val readmeText = readme.readText()
+        assertFalse("Legacy credit found in README.md", legacyPattern.containsMatchIn(readmeText))
+        assertTrue("Missing Mazen_v500 attribution in README.md", readmeText.contains("Mazen_v500"))
     }
 }
