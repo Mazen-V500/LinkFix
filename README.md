@@ -18,19 +18,17 @@
 
 **LinkFix** gives you direct, transparent control over Android's App Links domain verification and user-selection state using **Shizuku (ADB Shell permissions)** — no root and no PC needed once Shizuku is running.
 
-It is designed to restore full link-routing control when OEM skins (such as **HONOR MagicOS 10 / 11**) restrict or break the system *"Opening links"* settings page, and to help manage unverified (`1024`) or competing domains for sideloaded, third-party, and patched apps.
+I encountered issues with the **HONOR MagicOS 10 and 11** user interface, where the system's "Opening links" page was broken and non-functional. Consequently, this application was designed to restore full control over link routing in scenarios where manufacturer-specific interfaces (such as **HONOR MagicOS 10 / 11**) restrict or disable the system settings page for "Opening links." It also assists in managing unverified domains (status `1024`) or conflicting domains for apps installed from external sources (sideloaded apps) or modified applications.
 
 ---
 
 ## Key Features
 
 - **1-Tap Exclusive Domain Priority & Conflict Resolution:** Automatically surfaces apps with active or stale `verified` / `approved` domain conflicts first, followed by unverified (`1024`) apps. Enabling a domain, force-approving, or picking a default app in the **Shared (N)** sheet automatically demotes competing packages cleanly (`0` + `user-selection false`, escalating to `3` only if Android retains a verified lock) — even when a competing app has *Open supported links* turned off.
-- **Focused App Detail Controls:** Master *Open supported links* switch, a 3-state mutually exclusive smart banner (**Conflict** card, full-width **Force approve** when stuck domains or rejected toggles are detected, or hidden when clean), inline **Enable all ↔ Disable all** next to the domain list (which also clears force-approved domains), plus a Material 3 Expressive segmented `⋮` overflow menu (with drag-to-open scrubbing) for **Open App**, **System App Settings**, **System Open-by-Default**, manual **Force Approve**, **Re-verify**, and **Reset**.
-- **Same-Domain App Lookup:** Tap any domain row or **Shared (N)** badge (or search a domain on the Home screen) to compare every installed app claiming that host and set your preferred default handler in one tap.
-- **URL Routing Tester (`Test link`):** Paste any full `http`/`https` URL or bare domain (e.g., `x.com` → `https://x.com/`) to inspect Android's exact resolved handler, OEM system chooser collisions, all matching dedicated apps, genuine web browsers (`CATEGORY_APP_BROWSER`), and a separate collapsed section for generic catch-all URL handlers — with one-tap system or direct-activity launching.
-- **First-Run Walkthrough & Unified Settings:** Interactive 4-page Material 3 onboarding guide shown once on first launch (and replayable anytime from **Settings → User guide**), alongside Theme, Dynamic Color, 8-language picker, JSON Backup & Restore (SAF), optional Shell Logs toggle, and Shizuku quick access.
-- **Material 3 Expressive & Adaptive UI:** Built with official `androidx.compose.material3` Expressive APIs (`MaterialExpressiveTheme`, `MotionScheme.expressive()`, Dynamic Color with light/dark fallbacks, expressive loading & pull-to-refresh indicators, `DropdownMenuPopup` / `DropdownMenuGroup`, true edge-to-edge, and predictive back) scaling cleanly across phones, compact landscape, square/unfolded foldables, and two-pane tablets.
-- **8 Languages:** English, Simplified Chinese (`zh-CN`), Hindi (`hi`), Spanish (`es`), Arabic (`ar` with full RTL mirroring), French (`fr`), Portuguese (`pt`), and Russian (`ru`), selectable in-app on Android 12+.
+- **Test Link:** Paste any URL or domain to see which app Android opens by default, spot conflicts, browse matching apps and web browsers, and launch it in one tap.
+- **Guided Setup & Settings:** A quick walkthrough on first launch (replayable anytime), alongside controls for theme, 8 languages, backup & restore, optional logs, and Shizuku.
+- **Modern Adaptive UI:** Material 3 Expressive design with Dynamic Color, light/dark themes, and layouts tailored for phones, foldables, and tablets.
+- **8 Languages:** English, Simplified Chinese, Hindi, Spanish, Arabic (full RTL), French, Portuguese, and Russian — switchable directly in-app.
 
 ---
 
@@ -56,10 +54,8 @@ It is designed to restore full link-routing control when OEM skins (such as **HO
   <img src="assets/guide-detail-controls.png" alt="LinkFix App Detail Controls and 3-State Smart Priority visual guide" width="100%" />
 </p>
 
-- **Master Switch (`Open supported links`):** Toggles Android's per-user `pm set-app-links-allowed` state for the app.
-- **3-State Smart Banner:** Shows **Conflict with another app** when a competing package claims shared domains; switches to a full-width **Force approve** button when there are no conflicts but stuck (`1024` / `Denied`) domains or a rejected toggle are detected; hides completely once everything is clean and active.
-- **Inline `Enable all ↔ Disable all`:** Placed directly on the **Supported domains** header. **Disable all** turns off user-selected domains *and* clears previously force-approved (`approved`) domains back to `0` while preserving immutable system-verified hosts.
-- **Overflow Menu (`⋮`) — Tap or Drag-to-Open:** Always keeps **Open app**, **System app settings**, **Open by default**, manual **Force approve**, **Re-verify links**, and **Reset links** one tap (or drag-scrub) away.
+- **Clean App Controls:** Toggle link handling on or off, resolve conflicts or stuck domains with smart prompts, switch all domains at once, and access quick system or reset actions from the `⋮` menu.
+- **One-Tap Default Switcher:** Tap any domain, tap a **Shared** badge, or search a domain on Home to see all apps claiming it and set your default in one tap.
 
 ---
 
@@ -71,7 +67,7 @@ It is designed to restore full link-routing control when OEM skins (such as **HO
 
 ### Installation
 1. Download and install the latest signed APK from [**GitHub Releases**](https://github.com/Mazen-V500/LinkFix/releases/latest).
-2. Install and start **Shizuku** (on HONOR / Huawei devices, enable *Allow ADB debugging in charge only mode* in Developer options so Shizuku stays active).
+2. Install and start **Shizuku**.
 3. Launch **LinkFix** and grant Shizuku permission when prompted.
 4. Select any app to enable domains, resolve conflicts, or force-approve unverified (`1024`) hosts.
 
@@ -123,6 +119,7 @@ sha256sum -c LinkFix-*-release.apk.sha256
 ## Credits
 
 - Created by <picture><source media="(prefers-color-scheme: dark)" srcset="assets/mazen-logo-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="assets/mazen-logo-light.svg" /><img src="assets/mazen-logo-light.svg" height="16" valign="middle" alt="Mazen logo" /></picture> **Mazen (`Mazen-V500`)**.
+- Built with **Gemini 4 Neon** and **Gemini 4 Carbon**.
 - Powered by **[Shizuku](https://github.com/RikkaApps/Shizuku)** by **RikkaApps**.
 
 ---
