@@ -15,8 +15,12 @@ import com.linkfix.app.data.AppLinksParser
 import com.linkfix.app.data.BackupCodec
 import com.linkfix.app.model.AppFilter
 import com.linkfix.app.model.AppLinkInfo
+import com.linkfix.app.model.DetailPrimaryBannerState
+import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.DomainEntry
 import com.linkfix.app.model.InstalledUserApp
+import com.linkfix.app.model.LinkHandlerCategory
+import com.linkfix.app.model.LinkTestResult
 import com.linkfix.app.model.ResolvedLinkHandler
 import com.linkfix.app.model.TestLinkDiagnosis
 import com.linkfix.app.security.InputValidator
@@ -846,14 +850,14 @@ class CoreLogicTest {
             activityName = "com.google.android.apps.chrome.Main",
             appLabel = "Chrome",
             isDefault = true,
-            isBrowser = true
+            category = LinkHandlerCategory.BROWSER
         )
         val xActive = ResolvedLinkHandler(
             packageName = "com.twitter.android",
             activityName = ".UrlInterpreterActivity",
             appLabel = "X",
             isDefault = true,
-            isBrowser = false,
+            category = LinkHandlerCategory.DEDICATED_APP,
             linkHandlingAllowed = true,
             matchedDomainEntry = DomainEntry("x.com", "approved")
         )
@@ -926,6 +930,352 @@ class CoreLogicTest {
                 "com.example.app:\n  Invalid autoVerify domains:\n    bad.local"
             ).hasMutationErrorOutput
         )
+    }
+
+    @Test
+    fun urlValidation_normalizesBareDomainsWithSlashWhilePreservingSubLinks() {
+        assertEquals("https://x.com/", InputValidator.normalizeAndValidateHttpUrl("x.com"))
+        assertEquals("https://x.com/", InputValidator.normalizeAndValidateHttpUrl("https://x.com"))
+        assertEquals("https://x.com/?s=20", InputValidator.normalizeAndValidateHttpUrl("https://x.com?s=20"))
+        assertEquals("https://x.com/#top", InputValidator.normalizeAndValidateHttpUrl("https://x.com#top"))
+        assertEquals(
+            "https://x.com/X/status/20?s=20&t=AbCd#reply",
+            InputValidator.normalizeAndValidateHttpUrl("https://X.COM/X/status/20?s=20&t=AbCd#reply")
+        )
+        assertEquals("x.com", InputValidator.extractHostFromUrl("x.com"))
+    }
+
+    @Test
+    fun realDeviceAdbParsing_handlesQueryActivitiesAndSystemResolvers() {
+        // Reject short action/category names that matched 0 activities on real devices
+        assertFalse(
+            InputValidator.isAllowedCommand(
+                arrayOf(
+                    "pm", "query-activities", "--brief", "--user", "0",
+                    "-a", "VIEW", "-c", "BROWSABLE", "-d", "https://x.com/X/status/20"
+                )
+            )
+        )
+        assertTrue(
+            InputValidator.isAllowedCommand(
+                arrayOf(
+                    "pm", "query-activities", "--brief", "--user", "0",
+                    "-a", "android.intent.action.VIEW",
+                    "-c", "android.intent.category.BROWSABLE",
+                    "-d", "https://x.com/"
+                )
+            )
+        )
+
+        val realAdbQueryOutput = """
+            5 activities found:
+              Activity #0:
+                priority=0 preferredOrder=0 match=0x508000 specificIndex=-1 isDefault=true
+                com.twitter.android/com.x.android.main.MainActivity
+              Activity #1:
+                priority=0 preferredOrder=0 match=0x508000 specificIndex=-1 isDefault=true
+                com.twitter.androie/com.twitter.deeplink.implementation.UrlInterpreterActivity
+              Activity #2:
+                priority=0 preferredOrder=0 match=0x508000 specificIndex=-1 isDefault=true
+                com.x.android.piko/com.x.android.main.MainActivity
+              Activity #3:
+                priority=0 preferredOrder=0 match=0x308000 specificIndex=-1 isDefault=true
+                com.deniscerri.ytdl/.receiver.ShareActivity
+              Activity #4:
+                priority=0 preferredOrder=0 match=0x208000 specificIndex=-1 isDefault=true
+                com.microsoft.emmx.canary/com.google.android.apps.chrome.IntentDispatcher
+        """.trimIndent()
+
+        assertEquals(
+            listOf(
+                "com.twitter.android/com.x.android.main.MainActivity",
+                "com.twitter.androie/com.twitter.deeplink.implementation.UrlInterpreterActivity",
+                "com.x.android.piko/com.x.android.main.MainActivity",
+                "com.deniscerri.ytdl/.receiver.ShareActivity",
+                "com.microsoft.emmx.canary/com.google.android.apps.chrome.IntentDispatcher"
+            ),
+            AppLinksParser.parseQueryActivitiesOutput(realAdbQueryOutput)
+        )
+
+        val realHonorResolverOutput = """
+            priority=0 preferredOrder=0 match=0x0 specificIndex=-1 isDefault=false
+            com.hihonor.android.internal.app/.HwResolverActivity
+        """.trimIndent()
+        assertEquals(
+            "com.hihonor.android.internal.app/.HwResolverActivity",
+            AppLinksParser.parseResolveActivityOutput(realHonorResolverOutput)
+        )
+        assertEquals(
+            "android/com.android.internal.app.ResolverActivity",
+            AppLinksParser.parseResolveActivityOutput("android/com.android.internal.app.ResolverActivity")
+        )
+
+        assertTrue(AppLinksParser.isSystemResolverComponent("com.hihonor.android.internal.app", ".HwResolverActivity"))
+        assertTrue(AppLinksParser.isSystemResolverComponent("android", "com.android.internal.app.ResolverActivity"))
+        assertTrue(AppLinksParser.isSystemResolverComponent("com.android.intentresolver", ".ChooserActivity"))
+        assertFalse(AppLinksParser.isSystemResolverComponent("com.twitter.android", ".UrlInterpreterActivity"))
+        assertFalse(AppLinksParser.isSystemResolverComponent("com.android.chrome", "com.google.android.apps.chrome.Main"))
+
+        val chooserDefault = ResolvedLinkHandler(
+            packageName = "com.hihonor.android.internal.app",
+            activityName = ".HwResolverActivity",
+            appLabel = "Share",
+            isDefault = true,
+            isSystemChooser = true,
+            category = LinkHandlerCategory.DEDICATED_APP
+        )
+        val xApp1 = ResolvedLinkHandler(
+            packageName = "com.twitter.android",
+            activityName = "com.x.android.main.MainActivity",
+            appLabel = "X",
+            isDefault = false,
+            category = LinkHandlerCategory.DEDICATED_APP
+        )
+        val xApp2 = ResolvedLinkHandler(
+            packageName = "com.twitter.androie",
+            activityName = "com.twitter.deeplink.implementation.UrlInterpreterActivity",
+            appLabel = "X old",
+            isDefault = false,
+            category = LinkHandlerCategory.DEDICATED_APP
+        )
+        assertEquals(
+            TestLinkDiagnosis.COMPETING_HANDLERS,
+            AppLinksParser.diagnoseTestLink("x.com", chooserDefault, listOf(xApp1, xApp2), emptyList())
+        )
+    }
+
+    @Test
+    fun linkHandlerClassification_separatesTrueBrowsersDedicatedAppsAndGenericHandlers() {
+        val trueBrowsers = setOf("com.android.chrome", "com.microsoft.emmx.canary")
+        val catchAll = setOf(
+            "com.android.chrome",
+            "com.ltgames.android.h5",
+            "com.sina.weibo",
+            "com.nemo.vidmate",
+            "idm.internet.download.manager",
+            "com.deniscerri.ytdl"
+        )
+        val weiboApp = AppLinkInfo(
+            packageName = "com.sina.weibo",
+            appLabel = "Weibo",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(DomainEntry("weibo.com", "1024"))
+        )
+
+        // Genuine browser -> BROWSER
+        assertEquals(
+            LinkHandlerCategory.BROWSER,
+            AppLinksParser.classifyLinkHandler("com.android.chrome", "x.com", trueBrowsers, catchAll, null)
+        )
+        // Non-browser catch-all handlers -> GENERIC_URL_HANDLER (not Browser!)
+        assertEquals(
+            LinkHandlerCategory.GENERIC_URL_HANDLER,
+            AppLinksParser.classifyLinkHandler("com.ltgames.android.h5", "x.com", trueBrowsers, catchAll, null)
+        )
+        assertEquals(
+            LinkHandlerCategory.GENERIC_URL_HANDLER,
+            AppLinksParser.classifyLinkHandler("com.sina.weibo", "x.com", trueBrowsers, catchAll, weiboApp)
+        )
+        assertEquals(
+            LinkHandlerCategory.GENERIC_URL_HANDLER,
+            AppLinksParser.classifyLinkHandler("com.deniscerri.ytdl", "x.com", trueBrowsers, catchAll, null)
+        )
+        // Weibo on its OWN host weibo.com -> DEDICATED_APP even though it also has a catch-all filter
+        assertEquals(
+            LinkHandlerCategory.DEDICATED_APP,
+            AppLinksParser.classifyLinkHandler("com.sina.weibo", "weibo.com", trueBrowsers, catchAll, weiboApp)
+        )
+
+        val result = LinkTestResult(
+            normalizedUrl = "https://x.com/X/status/20",
+            host = "x.com",
+            resolvedComponentByPm = "com.hihonor.android.internal.app/.HwResolverActivity",
+            defaultHandler = ResolvedLinkHandler(
+                packageName = "com.hihonor.android.internal.app",
+                activityName = ".HwResolverActivity",
+                appLabel = "Share",
+                isDefault = true,
+                isSystemChooser = true
+            ),
+            handlers = listOf(
+                ResolvedLinkHandler(
+                    packageName = "com.hihonor.android.internal.app",
+                    activityName = ".HwResolverActivity",
+                    appLabel = "Share",
+                    isDefault = true,
+                    isSystemChooser = true
+                ),
+                ResolvedLinkHandler(
+                    packageName = "com.twitter.androie",
+                    activityName = ".UrlInterpreterActivity",
+                    appLabel = "X old",
+                    isDefault = false,
+                    category = LinkHandlerCategory.DEDICATED_APP
+                ),
+                ResolvedLinkHandler(
+                    packageName = "com.android.chrome",
+                    activityName = ".Main",
+                    appLabel = "Chrome",
+                    isDefault = false,
+                    category = LinkHandlerCategory.BROWSER
+                ),
+                ResolvedLinkHandler(
+                    packageName = "com.deniscerri.ytdl",
+                    activityName = ".receiver.ShareActivity",
+                    appLabel = "YTDLnis",
+                    isDefault = false,
+                    category = LinkHandlerCategory.GENERIC_URL_HANDLER
+                )
+            )
+        )
+        assertEquals(listOf("com.twitter.androie"), result.appHandlers.map { it.packageName })
+        assertEquals(listOf("com.android.chrome"), result.browserHandlers.map { it.packageName })
+        assertEquals(listOf("com.deniscerri.ytdl"), result.genericUrlHandlers.map { it.packageName })
+    }
+
+    @Test
+    fun exclusivePriority_detectsStaleApprovedConflictsEvenWhenLinksOff() {
+        val officialXLinksOff = AppLinkInfo(
+            packageName = "com.twitter.android",
+            appLabel = "X",
+            isSystemApp = false,
+            linkHandlingAllowed = false,
+            domains = listOf(
+                DomainEntry("x.com", "approved"),
+                DomainEntry("twitter.com", "approved")
+            )
+        )
+        val xOld = AppLinkInfo(
+            packageName = "com.twitter.androie",
+            appLabel = "X old",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(
+                DomainEntry("x.com", "1024"),
+                DomainEntry("twitter.com", "1024"),
+                DomainEntry("t.co", "1024")
+            )
+        )
+
+        // Even though official X has linkHandlingAllowed == false, its stale `approved`
+        // claim still creates a conflict on X old and must be demoted cleanly.
+        val conflicts = AppLinksParser.computeConflicts(listOf(officialXLinksOff, xOld))
+        assertTrue(conflicts.containsKey("com.twitter.androie"))
+        assertEquals(
+            setOf("x.com", "twitter.com"),
+            conflicts["com.twitter.androie"]!!.map { it.domain }.toSet()
+        )
+
+        val competing = AppLinksParser.findCompetingPackagesByDomain(
+            targetPackage = "com.twitter.androie",
+            targetDomains = listOf("x.com", "twitter.com", "t.co"),
+            allApps = listOf(officialXLinksOff, xOld)
+        )
+        assertEquals(
+            mapOf("com.twitter.android" to listOf("x.com", "twitter.com")),
+            competing
+        )
+
+        val claims = AppLinksParser.indexDomainClaims(listOf(officialXLinksOff, xOld))["x.com"]!!
+        val officialClaim = claims.first { it.packageName == "com.twitter.android" }
+        val oldClaim = claims.first { it.packageName == "com.twitter.androie" }
+        assertFalse(officialClaim.isHandlingDomain)
+        assertTrue(officialClaim.holdsDomainClaim)
+        assertFalse(oldClaim.holdsDomainClaim)
+    }
+
+    @Test
+    fun detailBannerAndActionableDomains_enforceThreeStateMutualExclusionAndDisableAll() {
+        val baseApp = AppLinkInfo(
+            packageName = "com.twitter.androie",
+            appLabel = "X old",
+            isSystemApp = false,
+            linkHandlingAllowed = true,
+            domains = listOf(
+                DomainEntry("x.com", "1024"),
+                DomainEntry("twitter.com", "approved"),
+                DomainEntry("static.x.com", "verified"),
+                DomainEntry("*.twitter.com", "1024")
+            )
+        )
+        val sampleConflict = listOf(DomainConflict("x.com", "com.twitter.android", "X"))
+
+        // State 1: Conflict always wins and hides standalone Force approve
+        assertEquals(
+            DetailPrimaryBannerState.CONFLICT,
+            AppLinksParser.computeDetailPrimaryBannerState(
+                app = baseApp,
+                conflicts = sampleConflict,
+                hasDomainToggleRejection = true
+            )
+        )
+        // State 2a: No conflict + 1024 domain -> Force approve
+        assertEquals(
+            DetailPrimaryBannerState.FORCE_APPROVE,
+            AppLinksParser.computeDetailPrimaryBannerState(app = baseApp, conflicts = emptyList())
+        )
+        // State 2b: No conflict + denied domain -> Force approve
+        val deniedApp = baseApp.copy(domains = listOf(DomainEntry("x.com", "denied")))
+        assertEquals(
+            DetailPrimaryBannerState.FORCE_APPROVE,
+            AppLinksParser.computeDetailPrimaryBannerState(app = deniedApp, conflicts = emptyList())
+        )
+        // State 2c: No conflict + clean domains + rejected toggle -> Force approve
+        val cleanApp = baseApp.copy(
+            domains = listOf(
+                DomainEntry("x.com", "approved"),
+                DomainEntry("static.x.com", "verified")
+            )
+        )
+        assertEquals(
+            DetailPrimaryBannerState.FORCE_APPROVE,
+            AppLinksParser.computeDetailPrimaryBannerState(
+                app = cleanApp,
+                conflicts = emptyList(),
+                hasDomainToggleRejection = true
+            )
+        )
+        // State 3: No conflict + all clean & active -> NONE
+        assertEquals(
+            DetailPrimaryBannerState.NONE,
+            AppLinksParser.computeDetailPrimaryBannerState(app = cleanApp, conflicts = emptyList())
+        )
+
+        // Actionable toggle & Enable/Disable all semantics (approved IS disableable, verified & wildcard are NOT)
+        assertEquals(listOf("x.com", "twitter.com"), baseApp.actionableDomains.map { it.domain })
+        assertFalse(baseApp.areAllActionableDomainsEnabled)
+        assertTrue(cleanApp.areAllActionableDomainsEnabled)
+        assertFalse(cleanApp.copy(linkHandlingAllowed = false).areAllActionableDomainsEnabled)
+    }
+
+    @Test
+    fun onboardingDefaultsAndReadmeAndStringsIntegrity() {
+        assertFalse(com.linkfix.app.data.UserPreferences().hasCompletedOnboarding)
+
+        val readme = listOf(File("../README.md"), File("README.md")).first { it.isFile }
+        val readmeText = readme.readText()
+        assertFalse("Arabic characters found in README.md", Regex("[\\u0600-\\u06FF]").containsMatchIn(readmeText))
+        assertTrue("Missing home guide image in README.md", readmeText.contains("assets/guide-home-filters.png"))
+        assertTrue("Missing detail guide image in README.md", readmeText.contains("assets/guide-detail-controls.png"))
+
+        val repoRoot = readme.parentFile!!
+        assertTrue(File(repoRoot, "assets/guide-home-filters.png").isFile)
+        assertTrue(File(repoRoot, "assets/guide-detail-controls.png").isFile)
+
+        // Verify 100% key parity across all 8 strings.xml files
+        val resDir = listOf(File("src/main/res"), File("app/src/main/res")).first { it.isDirectory }
+        val keyRegex = Regex("""<string\s+name="([^"]+)">""")
+        val baseKeys = keyRegex.findAll(File(resDir, "values/strings.xml").readText())
+            .map { it.groupValues[1] }
+            .toSet()
+        val locales = listOf("values-ar", "values-es", "values-fr", "values-hi", "values-pt", "values-ru", "values-zh-rCN")
+        for (locale in locales) {
+            val localeKeys = keyRegex.findAll(File(resDir, "$locale/strings.xml").readText())
+                .map { it.groupValues[1] }
+                .toSet()
+            assertEquals("String key mismatch in $locale", baseKeys, localeKeys)
+        }
     }
 
     @Test

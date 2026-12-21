@@ -129,7 +129,15 @@ object InputValidator {
 
         if (!isValidDomain(rawHost, allowWildcard = false)) return null
         val normalizedHost = rawHost.lowercase(Locale.ROOT)
-        val normalized = "$scheme://$normalizedHost$portSuffix$remainder"
+        // Bare domains (e.g. `x.com` or `https://x.com`) have an empty path (`""`), which
+        // fails Android `<data android:pathPrefix="/" />` intent filters unless normalized
+        // to include a leading `/`. Any existing path/query/fragment stays verbatim.
+        val normalizedRemainder = when {
+            remainder.isEmpty() -> "/"
+            remainder.startsWith("/") -> remainder
+            else -> "/$remainder"
+        }
+        val normalized = "$scheme://$normalizedHost$portSuffix$normalizedRemainder"
         if (normalized.length > MAX_URL_LENGTH) return null
         return normalized
     }
@@ -225,7 +233,8 @@ object InputValidator {
                 args[2] == "--re-verify" &&
                 isValidPackageName(args[3]) -> true
 
-            // pm resolve-activity / query-activities --brief --user <uid> -a VIEW -c BROWSABLE -d <url>
+            // pm resolve-activity / query-activities --brief --user <uid>
+            //   -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d <url>
             args.size == 11 &&
                 (args[1] == "resolve-activity" || args[1] == "query-activities") &&
                 args[2] == "--brief" &&
@@ -236,7 +245,9 @@ object InputValidator {
                 args[7] == "-c" &&
                 args[8] == CATEGORY_BROWSABLE &&
                 args[9] == "-d" &&
-                normalizeAndValidateHttpUrl(args[10]) == args[10] -> true
+                normalizeAndValidateHttpUrl(args[10]).let { normalized ->
+                    normalized != null && (normalized == args[10] || normalized == "${args[10]}/")
+                } -> true
 
             else -> false
         }

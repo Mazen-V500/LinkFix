@@ -14,7 +14,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +61,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RemoveDone
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -106,7 +115,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.linkfix.app.R
+import com.linkfix.app.data.AppLinksParser
 import com.linkfix.app.model.AppLinkInfo
+import com.linkfix.app.model.DetailPrimaryBannerState
 import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.DomainEntry
@@ -124,12 +135,17 @@ import com.linkfix.app.ui.theme.AdaptiveLayoutInfo
 import com.linkfix.app.ui.theme.WindowWidthClass
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class
+)
 @Composable
 fun AppDetailScreen(
     app: AppLinkInfo,
     conflicts: List<DomainConflict>,
     claimsByDomain: Map<String, List<DomainClaim>>,
+    hasDomainToggleRejection: Boolean,
     isBusy: Boolean,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
@@ -137,6 +153,7 @@ fun AppDetailScreen(
     onToggleDomain: (String, Boolean) -> Unit,
     onInspectDomain: (String) -> Unit,
     onEnableAll: () -> Unit,
+    onDisableAll: () -> Unit,
     onForceApprove: () -> Unit,
     onResolveConflicts: () -> Unit,
     onReVerify: () -> Unit,
@@ -168,6 +185,15 @@ fun AppDetailScreen(
     val contestedDomains = remember(conflicts) {
         conflicts.mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
     }
+    val primaryBannerState = remember(app, conflicts, hasDomainToggleRejection) {
+        AppLinksParser.computeDetailPrimaryBannerState(
+            app = app,
+            conflicts = conflicts,
+            hasDomainToggleRejection = hasDomainToggleRejection
+        )
+    }
+    val hasActionableDomains = remember(app.domains) { app.actionableDomains.isNotEmpty() }
+    val allActionableEnabled = app.areAllActionableDomainsEnabled
     val canLaunchApp = remember(app.packageName) {
         runCatching {
             context.packageManager.getLaunchIntentForPackage(app.packageName) != null
@@ -302,10 +328,22 @@ fun AppDetailScreen(
                         DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 1, count = 3)) {
                             DetailMenuItem(
                                 scrubState = menuScrubState,
+                                itemId = "force_approve",
+                                text = stringResource(R.string.action_force_approve),
+                                icon = Icons.Rounded.Bolt,
+                                shape = MenuDefaults.leadingItemShape,
+                                enabled = !isBusy,
+                                onClick = {
+                                    menuScrubState.dismiss()
+                                    onForceApprove()
+                                }
+                            )
+                            DetailMenuItem(
+                                scrubState = menuScrubState,
                                 itemId = "reverify",
                                 text = stringResource(R.string.action_reverify),
                                 icon = Icons.Rounded.Refresh,
-                                shape = MenuDefaults.standaloneItemShape,
+                                shape = MenuDefaults.trailingItemShape,
                                 enabled = !isBusy,
                                 onClick = {
                                     menuScrubState.dismiss()
@@ -380,294 +418,298 @@ fun AppDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                // Hero card: app identity and master link-handling switch
+                // Hero card + 3-state mutually exclusive smart banner (Conflict OR Force approve OR hidden)
                 item(key = "hero") {
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                AppIcon(packageName = app.packageName, size = 52.dp)
-                                Spacer(Modifier.width(14.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = app.appLabel,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    LtrContent {
-                                        Text(
-                                            text = app.packageName,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Spacer(Modifier.height(6.dp))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        StatusPill(
-                                            text = if (app.linkHandlingAllowed) {
-                                                stringResource(
-                                                    R.string.badge_active_ratio,
-                                                    app.activeDomainCount,
-                                                    app.domains.size
-                                                )
-                                            } else {
-                                                stringResource(R.string.badge_disabled)
-                                            },
-                                            containerColor = if (app.linkHandlingAllowed) {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceVariant
-                                            },
-                                            contentColor = if (app.linkHandlingAllowed) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
-                                        if (app.unverifiedCount > 0) {
-                                            StatusPill(
-                                                text = stringResource(
-                                                    R.string.badge_unverified_count,
-                                                    app.unverifiedCount
-                                                ),
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        if (app.isSystemApp) {
-                                            StatusPill(
-                                                text = stringResource(R.string.badge_system),
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = !isBusy) {
-                                            onToggleLinkHandling(!app.linkHandlingAllowed)
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(R.string.detail_open_supported_links),
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.detail_open_supported_links_desc),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Switch(
-                                        checked = app.linkHandlingAllowed,
-                                        onCheckedChange = onToggleLinkHandling,
-                                        enabled = !isBusy
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Conflict banner (only when conflicts exist)
-                if (competingApps.isNotEmpty()) {
-                    item(key = "conflicts") {
+                    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
+                    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Card(
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.WarningAmber,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onTertiaryContainer
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.detail_conflict_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                                    )
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                val names = competingApps.entries.joinToString(", ") { (pkg, list) ->
-                                    "${list.first().competingLabel} ($pkg)"
-                                }
-                                Text(
-                                    text = stringResource(R.string.detail_conflict_body, names),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Button(
-                                    onClick = onResolveConflicts,
-                                    enabled = !isBusy,
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.tertiary,
-                                        contentColor = MaterialTheme.colorScheme.onTertiary
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 46.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.action_resolve_conflicts),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Primary actions: 2 balanced buttons side by side, stacked on narrow panes
-                item(key = "primary_actions") {
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        if (maxWidth >= 320.dp) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Button(
-                                    onClick = onForceApprove,
-                                    enabled = !isBusy,
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(46.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Bolt,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.action_force_approve),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                FilledTonalButton(
-                                    onClick = onEnableAll,
-                                    enabled = !isBusy && app.domains.isNotEmpty(),
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(46.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DoneAll,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.action_enable_all),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        } else {
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Button(
-                                    onClick = onForceApprove,
-                                    enabled = !isBusy,
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(46.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Bolt,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.action_force_approve),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    AppIcon(packageName = app.packageName, size = 52.dp)
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = app.appLabel,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        LtrContent {
+                                            Text(
+                                                text = app.packageName,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            StatusPill(
+                                                text = if (app.linkHandlingAllowed) {
+                                                    stringResource(
+                                                        R.string.badge_active_ratio,
+                                                        app.activeDomainCount,
+                                                        app.domains.size
+                                                    )
+                                                } else {
+                                                    stringResource(R.string.badge_disabled)
+                                                },
+                                                containerColor = if (app.linkHandlingAllowed) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceVariant
+                                                },
+                                                contentColor = if (app.linkHandlingAllowed) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                }
+                                            )
+                                            if (app.unverifiedCount > 0) {
+                                                StatusPill(
+                                                    text = stringResource(
+                                                        R.string.badge_unverified_count,
+                                                        app.unverifiedCount
+                                                    ),
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            if (app.isSystemApp) {
+                                                StatusPill(
+                                                    text = stringResource(R.string.badge_system),
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
 
-                                FilledTonalButton(
-                                    onClick = onEnableAll,
-                                    enabled = !isBusy && app.domains.isNotEmpty(),
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(46.dp)
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DoneAll,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.action_enable_all),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(enabled = !isBusy) {
+                                                onToggleLinkHandling(!app.linkHandlingAllowed)
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.detail_open_supported_links),
+                                                style = MaterialTheme.typography.titleMedium
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.detail_open_supported_links_desc),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Switch(
+                                            checked = app.linkHandlingAllowed,
+                                            onCheckedChange = onToggleLinkHandling,
+                                            enabled = !isBusy
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = primaryBannerState != DetailPrimaryBannerState.NONE,
+                            enter = expandVertically(animationSpec = spatialSpec) +
+                                fadeIn(animationSpec = effectsSpec),
+                            exit = shrinkVertically(animationSpec = spatialSpec) +
+                                fadeOut(animationSpec = effectsSpec)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Spacer(Modifier.height(10.dp))
+                                AnimatedContent(
+                                    targetState = primaryBannerState,
+                                    transitionSpec = {
+                                        (fadeIn(effectsSpec) togetherWith fadeOut(effectsSpec))
+                                            .using(SizeTransform(clip = false))
+                                    },
+                                    label = "detail_primary_banner"
+                                ) { banner ->
+                                    when (banner) {
+                                        DetailPrimaryBannerState.CONFLICT -> {
+                                            Card(
+                                                shape = MaterialTheme.shapes.large,
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                                                ),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(modifier = Modifier.padding(16.dp)) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.WarningAmber,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.onTertiaryContainer
+                                                        )
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text(
+                                                            text = stringResource(R.string.detail_conflict_title),
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.height(6.dp))
+                                                    val names = competingApps.entries.joinToString(", ") { (pkg, list) ->
+                                                        "${list.first().competingLabel} ($pkg)"
+                                                    }
+                                                    Text(
+                                                        text = stringResource(R.string.detail_conflict_body, names),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                                    )
+                                                    Spacer(Modifier.height(12.dp))
+                                                    Button(
+                                                        onClick = onResolveConflicts,
+                                                        enabled = !isBusy,
+                                                        shape = CircleShape,
+                                                        colors = ButtonDefaults.buttonColors(
+                                                            containerColor = MaterialTheme.colorScheme.tertiary,
+                                                            contentColor = MaterialTheme.colorScheme.onTertiary
+                                                        ),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .heightIn(min = 46.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = stringResource(R.string.action_resolve_conflicts),
+                                                            textAlign = TextAlign.Center
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        DetailPrimaryBannerState.FORCE_APPROVE -> {
+                                            Button(
+                                                onClick = onForceApprove,
+                                                enabled = !isBusy,
+                                                shape = CircleShape,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(48.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Bolt,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    text = stringResource(R.string.action_force_approve),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+
+                                        DetailPrimaryBannerState.NONE -> Unit
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Supported domains header
+                // Supported domains header with inline Enable all / Disable all toggle
                 item(key = "domains_header") {
-                    Text(
-                        text = stringResource(R.string.detail_supported_domains, app.domains.size),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 6.dp)
-                    )
+                    val toggleEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.detail_supported_domains, app.domains.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (hasActionableDomains) {
+                            FilledTonalButton(
+                                onClick = {
+                                    if (allActionableEnabled) onDisableAll() else onEnableAll()
+                                },
+                                enabled = !isBusy,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 34.dp)
+                            ) {
+                                AnimatedContent(
+                                    targetState = allActionableEnabled,
+                                    transitionSpec = {
+                                        (fadeIn(toggleEffectsSpec) togetherWith fadeOut(toggleEffectsSpec))
+                                            .using(SizeTransform(clip = false))
+                                    },
+                                    label = "enable_disable_all_toggle"
+                                ) { disableMode ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (disableMode) {
+                                                Icons.Rounded.RemoveDone
+                                            } else {
+                                                Icons.Rounded.DoneAll
+                                            },
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                if (disableMode) {
+                                                    R.string.action_disable_all
+                                                } else {
+                                                    R.string.action_enable_all
+                                                }
+                                            ),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (app.domains.isEmpty()) {
@@ -849,7 +891,7 @@ private fun DomainRowCard(
             Switch(
                 checked = entry.isEffectivelyActive,
                 onCheckedChange = onToggle,
-                enabled = !isBusy && !entry.isImmutableVerified && !entry.domain.startsWith("*")
+                enabled = !isBusy && entry.isActionableToggle
             )
         }
     }

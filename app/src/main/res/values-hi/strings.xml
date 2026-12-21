@@ -11,12 +11,15 @@
     <string name="action_cancel">रद्द करें</string>
     <string name="action_clear">साफ़ करें</string>
     <string name="action_close">बंद करें</string>
+    <string name="action_disable_all">सभी बंद करें</string>
     <string name="action_enable_all">सभी चालू करें</string>
     <string name="action_export_backup">लिंक सेटिंग्स निर्यात करें (JSON)</string>
     <string name="action_force_approve">ज़बरदस्ती स्वीकृत करें</string>
+    <string name="action_get_started">शुरू करें</string>
     <string name="action_import_backup">लिंक सेटिंग्स आयात करें (JSON)</string>
     <string name="action_inspect_package">पैकेज जांचें: %1$s</string>
     <string name="action_more_options">अधिक विकल्प</string>
+    <string name="action_next">आगे</string>
     <string name="action_ok">ठीक है</string>
     <string name="action_open_app">ऐप खोलें</string>
     <string name="action_paste">पेस्ट करें</string>
@@ -26,9 +29,11 @@
     <string name="action_resolve_conflicts">टकराव वाले ऐप बंद करें और इसे स्वीकृत करें</string>
     <string name="action_retry">पुनः प्रयास करें</string>
     <string name="action_reverify">फिर से सत्यापित करें</string>
+    <string name="action_search">खोजें</string>
     <string name="action_show_all_apps">सभी ऐप दिखाएं</string>
-    <string name="action_system_app_settings">सिस्टम ऐप सेटिंग्स</string>
-    <string name="action_system_open_by_default">सिस्टम डिफ़ॉल्ट रूप से खोलें सेटिंग्स</string>
+    <string name="action_skip">छोड़ें</string>
+    <string name="action_system_app_settings">ऐप जानकारी</string>
+    <string name="action_system_open_by_default">डिफ़ॉल्ट रूप से खोलें</string>
     <string name="action_test_link">लिंक जांचें</string>
     <string name="action_try_link">लिंक खोलें</string>
 
@@ -48,6 +53,7 @@
 
     <!-- Badges -->
     <string name="badge_active_ratio">सक्रिय (%1$d/%2$d)</string>
+    <string name="badge_browser">ब्राउज़र</string>
     <string name="badge_disabled">अक्षम</string>
     <string name="badge_unverified_count">असत्यापित: %1$d</string>
     <string name="badge_conflict_single">टकराव</string>
@@ -61,6 +67,8 @@
     <string name="detail_conflict_body">निम्न ऐप वर्तमान में कुछ समान डोमेन का उपयोग कर रहे हैं: %1$s। Android एक समय में केवल एक ही ऐप को किसी लिंक को खोलने की अनुमति देता है।</string>
     <string name="detail_supported_domains">समर्थित डोमेन (%1$d)</string>
     <string name="detail_no_domains">इस पैकेज के लिए कोई वेब डोमेन नहीं मिला।</string>
+    <string name="detail_empty_pane_title">कोई ऐप चुनें</string>
+    <string name="detail_empty_pane_subtitle">समर्थित लिंक की जांच और प्रबंधन करने के लिए सूची से कोई ऐप चुनें।</string>
     <string name="reset_confirm_title">ऐप लिंक रीसेट करें?</string>
     <string name="reset_confirm_body">यह %1$s के लिंक सत्यापन और डोमेन चयन को Android डिफ़ॉल्ट पर रीसेट कर देगा।</string>
 
@@ -89,21 +97,22 @@
 
     <!-- Test link sheet -->
     <string name="test_link_title">लिंक जांचें</string>
-    <string name="test_link_subtitle">यह देखने के लिए कोई भी HTTP/HTTPS URL पेस्ट करें कि Android कौन-सा ऐप खोलेगा।</string>
-    <string name="test_link_check">हैंडलर जांचें</string>
-    <string name="test_link_default_handler">डिफ़ॉल्ट हैंडलर</string>
+    <string name="test_link_subtitle">यह देखने के लिए कोई भी URL या डोमेन पेस्ट करें कि Android कौन-सा ऐप खोलेगा।</string>
+    <string name="test_link_check">ऐप जांचें</string>
+    <string name="test_link_default_handler">डिफ़ॉल्ट ऐप</string>
     <string name="test_link_no_handler">कोई भी इंस्टॉल ऐप इस URL को नहीं खोल सकता।</string>
     <string name="test_link_system_chooser">Android चयनकर्ता संवाद</string>
     <string name="test_link_system_chooser_desc">Android हर बार आपसे पूछेगा कि कौन-सा ऐप उपयोग करना है।</string>
     <string name="test_link_launch">लिंक खोलें</string>
     <string name="test_link_matching_apps">मिलान करने वाले ऐप (%1$d)</string>
     <string name="test_link_browsers">वेब ब्राउज़र (%1$d)</string>
+    <string name="test_link_other_handlers">अन्य सामान्य URL ऐप (%1$d)</string>
     <string name="test_link_direct_open">सीधे %1$s में खोलें</string>
-    <string name="test_link_no_matching_apps">किसी समर्पित ऐप ने इस URL के लिए इंटेंट फ़िल्टर घोषित नहीं किया है।</string>
+    <string name="test_link_no_matching_apps">कोई समर्पित ऐप इस URL को खोलने का समर्थन नहीं करता।</string>
     <string name="test_link_diag_links_disabled">मिलान करने वाले ऐप में “समर्थित लिंक खोलें” बंद है, इसलिए Android ब्राउज़र खोलता है।</string>
     <string name="test_link_diag_domain_not_approved">होस्ट %1$s किसी भी मिलान करने वाले ऐप पर सत्यापित या सक्षम नहीं है, इसलिए Android ब्राउज़र का उपयोग करता है।</string>
     <string name="test_link_diag_host_mismatch">इंस्टॉल किए गए ऐप संबंधित होस्ट संभालते हैं, लेकिन विशेष रूप से %1$s को नहीं।</string>
-    <string name="test_link_diag_competing">एक से अधिक ऐप %1$s का दावा करते हैं। प्रतिस्पर्धी ऐप बंद करें या एक पसंदीदा ऐप चुनें।</string>
+    <string name="test_link_diag_competing">एक से अधिक ऐप %1$s के लिए प्रतिस्पर्धा कर रहे हैं, इसलिए Android चयनकर्ता दिखाता है या ब्राउज़र खोलता है। एक डिफ़ॉल्ट ऐप चुनें।</string>
     <string name="test_link_diag_browser_override">%1$s को %2$s के लिए सक्षम किया गया है, फिर भी Android ब्राउज़र खोल रहा है। “ज़बरदस्ती स्वीकृत करें” आज़माएँ या अपने डिफ़ॉल्ट ब्राउज़र व सिस्टम लिंक सेटिंग्स जाँचें।</string>
 
     <!-- Backup import/export -->
@@ -113,8 +122,9 @@
     <string name="import_summary_skipped_invalid">छोड़े गए (अमान्य)</string>
     <string name="import_summary_failed">विफल</string>
 
-    <!-- About sheet -->
+    <!-- About & updates -->
     <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_credit">Mazen_v500 द्वारा निर्मित</string>
     <string name="about_check_updates">अपडेट जांचें</string>
     <string name="about_releases_subtitle">GitHub रिलीज़ खोलें</string>
     <string name="about_github_repo">GitHub रिपॉज़िटरी</string>
@@ -138,6 +148,7 @@
     <string name="msg_domain_enabled">%1$s चालू किया गया</string>
     <string name="msg_domain_disabled">%1$s बंद किया गया</string>
     <string name="msg_all_domains_enabled">%1$s के लिए सभी डोमेन चालू किए गए</string>
+    <string name="msg_all_domains_disabled">%1$s के लिए सभी डोमेन बंद किए गए</string>
     <string name="msg_domains_updated">%1$d डोमेन सफलतापूर्वक अपडेट हुए</string>
     <string name="msg_domains_updated_partial">%2$d में से %1$d डोमेन अपडेट हुए (%3$d अन्य ऐप के पास होने से छोड़े गए)</string>
     <string name="msg_force_approved_success">ऐप लिंक सफलतापूर्वक स्वीकृत किए गए</string>
@@ -175,16 +186,16 @@
     <string name="error_shizuku_stopped">Shizuku चलना बंद हो गया; इसे Shizuku ऐप से फिर से शुरू करें</string>
     <string name="error_shizuku_process_create">Shizuku प्रक्रिया शुरू करने में विफल</string>
     <string name="error_shizuku_exec_failed">Shizuku के ज़रिए कमांड नहीं चल सका; सुनिश्चित करें कि यह चल रहा है और अधिकृत है</string>
+    <string name="error_domain_rejected_by_system">Android ने %1$s को लागू नहीं किया (संभवतः कोई अन्य ऐप इसके लिए पहले से सत्यापित है — पुनः असाइन करने के लिए डोमेन पर टैप करें)।</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Mazen_v500 द्वारा निर्मित</string>
     <string name="action_compare">तुलना करें</string>
-    <string name="action_use">चुनें</string>
+    <string name="action_use">डिफ़ॉल्ट चुनें</string>
     <string name="badge_current">वर्तमान</string>
     <string name="badge_shared_count">साझा (%1$d)</string>
     <string name="badge_unverified_single">असत्यापित</string>
-    <string name="domain_apps_make_handler">%1$s को यह डोमेन सौंपें</string>
-    <string name="domain_apps_sole_handler">वर्तमान में %1$s इस डोमेन को संभालता है</string>
+    <string name="domain_apps_make_handler">%1$s को इस डोमेन का डिफ़ॉल्ट बनाएं</string>
+    <string name="domain_apps_sole_handler">%1$s इस डोमेन का डिफ़ॉल्ट ऐप है</string>
     <string name="domain_apps_subtitle">इस डोमेन के लिए %1$d ऐप पंजीकृत हैं</string>
     <string name="domain_apps_wildcard_note">वाइल्डकार्ड डोमेन अलग से असाइन नहीं किए जा सकते।</string>
     <string name="domain_state_links_off">लिंक बंद</string>
@@ -199,28 +210,54 @@
     <string name="settings_language_title">ऐप की भाषा</string>
     <string name="settings_logs_count">%1$d प्रविष्टियाँ दर्ज</string>
     <string name="settings_logs_subtitle">चलाए गए सिस्टम कमांड देखें</string>
+    <string name="settings_open_shizuku_subtitle">Shizuku ऐप खोलें</string>
     <string name="settings_requires_shizuku">इस विकल्प के लिए पहले Shizuku कनेक्ट करें</string>
     <string name="settings_section_about">परिचय और अपडेट</string>
     <string name="settings_section_appearance">रूप-रंग</string>
     <string name="settings_section_backup">बैकअप और पुनर्स्थापना</string>
     <string name="settings_section_diagnostics">डायग्नोस्टिक्स</string>
     <string name="settings_section_language">भाषा</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_shell_logs_toggle_title">शेल लॉग सक्षम करें</string>
+    <string name="settings_shell_logs_toggle_subtitle">चलाए गए सिस्टम कमांड मेमोरी में रिकॉर्ड करें</string>
+    <string name="settings_shizuku_not_installed">इंस्टॉल नहीं है</string>
+    <string name="settings_shizuku_repo_title">Shizuku GitHub रिपॉज़िटरी</string>
     <string name="settings_theme_title">थीम</string>
     <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_user_guide_title">उपयोग मार्गदर्शिका</string>
+    <string name="settings_user_guide_subtitle">त्वरित ऐप परिचय फिर से देखें</string>
+    <string name="settings_view_shell_logs">शेल लॉग देखें</string>
     <string name="theme_dark">डार्क</string>
     <string name="theme_light">लाइट</string>
     <string name="theme_system">सिस्टम डिफ़ॉल्ट</string>
 
-    <string name="settings_shell_logs_toggle_title">शेल लॉग सक्षम करें</string>
-    <string name="settings_shell_logs_toggle_subtitle">चलाए गए सिस्टम कमांड मेमोरी में रिकॉर्ड करें</string>
-    <string name="settings_view_shell_logs">शेल लॉग देखें</string>
-    <string name="detail_empty_pane_title">कोई ऐप चुनें</string>
-    <string name="detail_empty_pane_subtitle">समर्थित लिंक की जांच और प्रबंधन करने के लिए सूची से कोई ऐप चुनें।</string>
-    <string name="action_search">खोजें</string>
-    <string name="settings_section_shizuku">Shizuku</string>
-    <string name="settings_open_shizuku_subtitle">Shizuku ऐप खोलें</string>
-    <string name="settings_shizuku_not_installed">इंस्टॉल नहीं है</string>
-    <string name="settings_shizuku_repo_title">Shizuku GitHub रिपॉजिटरी</string>
-    <string name="badge_browser">ब्राउज़र</string>
-    <string name="error_domain_rejected_by_system">Android ने %1$s को लागू नहीं किया (संभवतः कोई अन्य ऐप इसके लिए पहले से सत्यापित है — पुनः असाइन करने के लिए डोमेन पर टैप करें)।</string>
+    <!-- Onboarding walkthrough -->
+    <string name="onboarding_header">त्वरित परिचय</string>
+    <string name="onboarding_page_home_title">शीर्ष बार और त्वरित टूल</string>
+    <string name="onboarding_page_home_subtitle">होम स्क्रीन के शीर्ष बार और खोज से सब कुछ तुरंत पाएँ।</string>
+    <string name="onboarding_item_test_link">कोई भी URL या डोमेन पेस्ट करें और जानें कि Android कौन-सा ऐप खोलेगा और लिंक ब्राउज़र में क्यों जा रहा है।</string>
+    <string name="onboarding_item_settings">थीम, डायनामिक रंग या भाषा बदलें, JSON बैकअप सहेजें/पुनर्स्थापित करें, शेल लॉग चालू करें, Shizuku खोलें या यह गाइड फिर से देखें।</string>
+    <string name="onboarding_item_search_title">खोजें और नीचे खींचकर रीफ़्रेश करें</string>
+    <string name="onboarding_item_search_body">नाम, पैकेज, डोमेन या पूरे URL से सभी ऐप में खोजें। सिस्टम लिंक स्थिति रीफ़्रेश करने के लिए सूची को नीचे खींचें।</string>
+    <string name="onboarding_page_filters_title">होम फ़िल्टर चिप्स</string>
+    <string name="onboarding_page_filters_subtitle">ध्यान देने योग्य ऐप तुरंत देखने के लिए फ़िल्टर बदलें।</string>
+    <string name="onboarding_filter_my_apps">उपयोगकर्ता द्वारा इंस्टॉल किए गए थर्ड-पार्टी ऐप जो वेब लिंक संभालते हैं।</string>
+    <string name="onboarding_filter_all">वेब लिंक वाले सभी उपयोगकर्ता और सिस्टम ऐप एक साथ।</string>
+    <string name="onboarding_filter_unverified">वे ऐप जिनके डोमेन असत्यापित (1024) स्थिति में हैं और Android जिन्हें डिफ़ॉल्ट रूप से ब्राउज़र में खोलता है।</string>
+    <string name="onboarding_filter_conflicts">वे ऐप जो समान डोमेन के लिए किसी अन्य इंस्टॉल ऐप से टकरा रहे हैं।</string>
+    <string name="onboarding_page_detail_title">ऐप नियंत्रण और डोमेन प्राथमिकता</string>
+    <string name="onboarding_page_detail_subtitle">स्मार्ट बटन हर ऐप की स्थिति के अनुसार अपने-आप बदलते हैं।</string>
+    <string name="onboarding_detail_master">मुख्य स्विच जो Android को इस ऐप में समर्थित वेब लिंक सीधे खोलने की अनुमति देता है।</string>
+    <string name="onboarding_detail_smart_title">टकराव बैनर और स्मार्ट “ज़बरदस्ती स्वीकृत करें”</string>
+    <string name="onboarding_detail_smart_body">टकराव होने पर एक टैप में प्रतिस्पर्धी ऐप बंद करता है, या असत्यापित (1024) व अस्वीकृत डोमेन होने पर “ज़बरदस्ती स्वीकृत करें” बटन दिखाता है।</string>
+    <string name="onboarding_detail_domains_title">सभी चालू/बंद करें और साझा डोमेन</string>
+    <string name="onboarding_detail_domains_body">डोमेन सूची के शीर्ष से सभी डोमेन एक साथ चालू या बंद करें, या किसी डोमेन/साझा बैज पर टैप कर एक ऐप को डिफ़ॉल्ट चुनें।</string>
+    <string name="onboarding_page_menu_title">ऐप विवरण मेनू (⋮)</string>
+    <string name="onboarding_page_menu_subtitle">अतिरिक्त सिस्टम शॉर्टकट और मैनुअल विकल्प।</string>
+    <string name="onboarding_menu_system_title">ऐप खोलें और सिस्टम सेटिंग्स</string>
+    <string name="onboarding_menu_system_body">ऐप को सीधे लॉन्च करें या Android के “ऐप जानकारी” और “डिफ़ॉल्ट रूप से खोलें” पृष्ठ पर जाएँ।</string>
+    <string name="onboarding_menu_manual_title">मैनुअल स्वीकृति और पुनः सत्यापन</string>
+    <string name="onboarding_menu_manual_body">स्मार्ट बटन छिपा होने पर भी “ज़बरदस्ती स्वीकृत करें” यहाँ हमेशा उपलब्ध रहता है, साथ ही Android से डोमेन पुनः सत्यापित कराने का विकल्प भी।</string>
+    <string name="onboarding_menu_reset_title">रीसेट और खींचकर मेनू खोलें</string>
+    <string name="onboarding_menu_reset_body">रीसेट ऐप के लिंक को Android डिफ़ॉल्ट पर लौटा देता है। सुझाव: ⋮ को दबाकर नीचे खींचें और एक ही स्वाइप में विकल्प चुनें।</string>
 </resources>

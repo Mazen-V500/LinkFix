@@ -12,10 +12,12 @@ package com.linkfix.app.data
 
 import com.linkfix.app.model.AppFilter
 import com.linkfix.app.model.AppLinkInfo
+import com.linkfix.app.model.DetailPrimaryBannerState
 import com.linkfix.app.model.DomainClaim
 import com.linkfix.app.model.DomainConflict
 import com.linkfix.app.model.DomainEntry
 import com.linkfix.app.model.InstalledUserApp
+import com.linkfix.app.model.LinkHandlerCategory
 import com.linkfix.app.model.ResolvedLinkHandler
 import com.linkfix.app.model.TestLinkDiagnosis
 import com.linkfix.app.security.InputValidator
@@ -38,10 +40,30 @@ object AppLinksParser {
 
     private val hostExtractRegex = Regex("""host="([^"]+)"""")
     private val filterHeaderRegex = Regex("""^[0-9a-fA-F]+\s+([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)/""")
-    private val componentRegex = Regex("""^([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)/(\S+)$""")
+    private val componentRegex = Regex(
+        """^(android|[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)/(\.?[a-zA-Z0-9_$.]+)$"""
+    )
     private val combiningMarksRegex = Regex("""\p{Mn}+""")
     private val invisibleCharsRegex = Regex("""[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u0640]""")
     private val whitespaceRunsRegex = Regex("""\s+""")
+
+    private val systemResolverPackages = setOf(
+        "android",
+        "com.android.intentresolver",
+        "com.hihonor.android.internal.app",
+        "com.huawei.android.internal.app",
+        "com.oplus.resolver",
+        "com.coloros.resolver"
+    )
+
+    private val systemResolverActivityNames = setOf(
+        "resolveractivity",
+        "chooseractivity",
+        "hwresolveractivity",
+        "hwchooseractivity",
+        "intentforwarderactivity",
+        "resolveractivityex"
+    )
 
     private enum class Section {
         NONE,
@@ -585,8 +607,74 @@ object AppLinksParser {
     }
 
     /**
+     * Returns true when a resolved component belongs to Android's system chooser /
+     * intent resolver (AOSP, HONOR MagicOS `HwResolverActivity`, Huawei, ColorOS, etc.).
+     */
+    fun isSystemResolverComponent(packageName: String, activityName: String = ""): Boolean {
+        val pkg = packageName.trim().lowercase(Locale.ROOT)
+        if (pkg in systemResolverPackages) return true
+        val simpleActivity = activityName.trim()
+            .substringAfterLast('/')
+            .substringAfterLast('.')
+            .lowercase(Locale.ROOT)
+        if (simpleActivity in systemResolverActivityNames) return true
+        if (pkg.contains(".internal.app") &&
+            (simpleActivity.contains("resolver") || simpleActivity.contains("chooser"))
+        ) {
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Classifies a matched URL handler into genuine web browser, generic catch-all URL
+     * handler (download managers, containers, aggregators), or dedicated app for [urlHost].
+     */
+    fun classifyLinkHandler(
+        packageName: String,
+        urlHost: String,
+        trueBrowserPackages: Set<String>,
+        catchAllUrlPackages: Set<String>,
+        knownApp: AppLinkInfo?
+    ): LinkHandlerCategory {
+        if (packageName in trueBrowserPackages) {
+            return LinkHandlerCategory.BROWSER
+        }
+        val declaresHost = knownApp != null &&
+            knownApp.domains.any { hostMatchesDomain(urlHost, it.domain) }
+        if (declaresHost) {
+            return LinkHandlerCategory.DEDICATED_APP
+        }
+        if (packageName in catchAllUrlPackages) {
+            return LinkHandlerCategory.GENERIC_URL_HANDLER
+        }
+        return LinkHandlerCategory.DEDICATED_APP
+    }
+
+    /**
+     * Enforces the App Detail screen's 3-state mutual exclusion between the Conflict
+     * banner and the smart full-width `Force approve` button:
+     * 1. Conflict exists -> `CONFLICT` only (hide `Force approve`).
+     * 2. No conflict + stuck/unverified (`1024+`) / `denied` domain or rejected toggle -> `FORCE_APPROVE`.
+     * 3. Clean & active -> `NONE` (hide both; manual fallback stays in `⋮` menu).
+     */
+    fun computeDetailPrimaryBannerState(
+        app: AppLinkInfo,
+        conflicts: List<DomainConflict>,
+        hasDomainToggleRejection: Boolean = false
+    ): DetailPrimaryBannerState {
+        if (conflicts.isNotEmpty()) {
+            return DetailPrimaryBannerState.CONFLICT
+        }
+        if (hasDomainToggleRejection || app.domains.any { it.needsForceApproval }) {
+            return DetailPrimaryBannerState.FORCE_APPROVE
+        }
+        return DetailPrimaryBannerState.NONE
+    }
+
+    /**
      * Computes an actionable diagnosis explaining why Android routes a tested URL
-     * to a browser or chooser instead of an installed app.
+     * to a browser, generic handler, or system chooser instead of a dedicated app.
      */
     fun diagnoseTestLink(
         urlHost: String,
@@ -594,16 +682,24 @@ object AppLinksParser {
         appHandlers: List<ResolvedLinkHandler>,
         knownApps: List<AppLinkInfo>
     ): TestLinkDiagnosis {
-        if (defaultHandler != null && !defaultHandler.isBrowser && !defaultHandler.isSystemChooser) {
+        if (defaultHandler != null &&
+            defaultHandler.category == LinkHandlerCategory.DEDICATED_APP &&
+            !defaultHandler.isSystemChooser
+        ) {
             return TestLinkDiagnosis.DIRECT_TO_APP
         }
 
         val activeClaimants = knownApps.filter { app ->
-            app.linkHandlingAllowed && app.domains.any {
-                it.isEffectivelyActive && hostMatchesDomain(urlHost, it.domain)
+            app.domains.any { entry ->
+                hostMatchesDomain(urlHost, entry.domain) &&
+                    ((app.linkHandlingAllowed && entry.isEffectivelyActive) || entry.hasGlobalVerificationClaim)
             }
         }
         if (activeClaimants.size >= 2) {
+            return TestLinkDiagnosis.COMPETING_HANDLERS
+        }
+
+        if (defaultHandler?.isSystemChooser == true && appHandlers.size >= 2) {
             return TestLinkDiagnosis.COMPETING_HANDLERS
         }
 
@@ -618,7 +714,9 @@ object AppLinksParser {
             }
         }
 
-        if (appHandlers.any { it.isDomainActiveForHost } || activeClaimants.isNotEmpty()) {
+        if (appHandlers.any { it.isDomainActiveForHost } ||
+            activeClaimants.any { it.linkHandlingAllowed }
+        ) {
             return TestLinkDiagnosis.BROWSER_OVERRIDE
         }
 
@@ -784,14 +882,25 @@ object AppLinksParser {
             .toList()
     }
 
+    /**
+     * Computes domain ownership conflicts across all loaded apps.
+     *
+     * Note: An app still blocks competing apps on a domain when it holds a global
+     * `verified` / `approved` / `system_configured` claim even if its per-user
+     * `linkHandlingAllowed` toggle is currently `false` (confirmed on Android 12–17).
+     */
     fun computeConflicts(apps: List<AppLinkInfo>): Map<String, List<DomainConflict>> {
         val domainOwners = HashMap<String, MutableList<AppLinkInfo>>()
         for (app in apps) {
-            if (!app.linkHandlingAllowed) continue
             for (entry in app.domains) {
-                if (entry.isEffectivelyActive) {
-                    domainOwners.getOrPut(entry.domain.lowercase(Locale.ROOT)) { mutableListOf() }
-                        .add(app)
+                val ownsDomain = (app.linkHandlingAllowed && entry.isEffectivelyActive) ||
+                    entry.hasGlobalVerificationClaim
+                if (ownsDomain) {
+                    val key = entry.domain.lowercase(Locale.ROOT)
+                    val owners = domainOwners.getOrPut(key) { mutableListOf() }
+                    if (owners.none { it.packageName == app.packageName }) {
+                        owners.add(app)
+                    }
                 }
             }
         }
@@ -818,6 +927,44 @@ object AppLinksParser {
             }
         }
         return conflictsByPkg
+    }
+
+    /**
+     * Returns every competing package (other than [targetPackage]) that holds any
+     * active (`verified` / `approved` / `system_configured` / user-enabled) claim on
+     * any concrete domain in [targetDomains] — even when the competing app currently
+     * has `linkHandlingAllowed == false`.
+     */
+    fun findCompetingPackagesByDomain(
+        targetPackage: String,
+        targetDomains: List<String>,
+        allApps: List<AppLinkInfo>
+    ): Map<String, List<String>> {
+        val wantedLower = targetDomains
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
+            .toSet()
+        if (wantedLower.isEmpty()) return emptyMap()
+
+        val result = linkedMapOf<String, List<String>>()
+        for (other in allApps) {
+            if (other.packageName == targetPackage) continue
+            val contested = other.domains
+                .asSequence()
+                .filter { entry ->
+                    entry.isEffectivelyActive &&
+                        !entry.domain.startsWith("*") &&
+                        entry.domain.lowercase(Locale.ROOT) in wantedLower
+                }
+                .map { it.domain.trim() }
+                .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
+                .distinctBy { it.lowercase(Locale.ROOT) }
+                .toList()
+            if (contested.isNotEmpty()) {
+                result[other.packageName] = contested
+            }
+        }
+        return result
     }
 
     /**

@@ -66,7 +66,8 @@ enum class AppLanguage(val tag: String, val nativeName: String?) {
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
-    val shellLogsEnabled: Boolean = false
+    val shellLogsEnabled: Boolean = false,
+    val hasCompletedOnboarding: Boolean = false
 )
 
 class AppPreferences(context: Context) {
@@ -77,7 +78,8 @@ class AppPreferences(context: Context) {
         return UserPreferences(
             themeMode = ThemeMode.fromStorageKey(prefs.getString(KEY_THEME_MODE, null)),
             dynamicColor = prefs.getBoolean(KEY_DYNAMIC_COLOR, true),
-            shellLogsEnabled = prefs.getBoolean(KEY_SHELL_LOGS_ENABLED, false)
+            shellLogsEnabled = prefs.getBoolean(KEY_SHELL_LOGS_ENABLED, false),
+            hasCompletedOnboarding = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
         )
     }
 
@@ -93,10 +95,15 @@ class AppPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_SHELL_LOGS_ENABLED, enabled).apply()
     }
 
+    fun setOnboardingCompleted(completed: Boolean) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, completed).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "linkfix_prefs"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_SHELL_LOGS_ENABLED = "shell_logs_enabled"
+        private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
     }
 }

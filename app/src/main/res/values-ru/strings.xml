@@ -11,12 +11,15 @@
     <string name="action_cancel">Отмена</string>
     <string name="action_clear">Очистить</string>
     <string name="action_close">Закрыть</string>
+    <string name="action_disable_all">Отключить все</string>
     <string name="action_enable_all">Включить все</string>
     <string name="action_export_backup">Экспорт настроек ссылок (JSON)</string>
     <string name="action_force_approve">Одобрить принудительно</string>
+    <string name="action_get_started">Начать</string>
     <string name="action_import_backup">Импорт настроек ссылок (JSON)</string>
     <string name="action_inspect_package">Проверить пакет: %1$s</string>
     <string name="action_more_options">Ещё</string>
+    <string name="action_next">Далее</string>
     <string name="action_ok">ОК</string>
     <string name="action_open_app">Открыть приложение</string>
     <string name="action_paste">Вставить</string>
@@ -26,9 +29,11 @@
     <string name="action_resolve_conflicts">Отключить конфликтующие и одобрить это</string>
     <string name="action_retry">Повторить</string>
     <string name="action_reverify">Перепроверить</string>
+    <string name="action_search">Поиск</string>
     <string name="action_show_all_apps">Показать все приложения</string>
-    <string name="action_system_app_settings">Системные настройки приложения</string>
-    <string name="action_system_open_by_default">Открытие по умолчанию в системе</string>
+    <string name="action_skip">Пропустить</string>
+    <string name="action_system_app_settings">О приложении</string>
+    <string name="action_system_open_by_default">Открывать по умолчанию</string>
     <string name="action_test_link">Проверить ссылку</string>
     <string name="action_try_link">Открыть ссылку</string>
 
@@ -48,6 +53,7 @@
 
     <!-- Badges -->
     <string name="badge_active_ratio">Активно (%1$d/%2$d)</string>
+    <string name="badge_browser">Браузер</string>
     <string name="badge_disabled">Отключено</string>
     <string name="badge_unverified_count">Не подтверждено: %1$d</string>
     <string name="badge_conflict_single">Конфликт</string>
@@ -61,6 +67,8 @@
     <string name="detail_conflict_body">Следующие приложения сейчас перехватывают часть тех же доменов: %1$s. Android разрешает открывать одну ссылку только одному приложению.</string>
     <string name="detail_supported_domains">Поддерживаемые домены (%1$d)</string>
     <string name="detail_no_domains">Для этого пакета не найдено веб-доменов.</string>
+    <string name="detail_empty_pane_title">Выберите приложение</string>
+    <string name="detail_empty_pane_subtitle">Выберите приложение из списка, чтобы проверить и настроить его поддерживаемые ссылки.</string>
     <string name="reset_confirm_title">Сбросить ссылки приложения?</string>
     <string name="reset_confirm_body">Проверка ссылок и выбранные домены для %1$s будут сброшены к настройкам Android по умолчанию.</string>
 
@@ -89,7 +97,7 @@
 
     <!-- Test link sheet -->
     <string name="test_link_title">Проверить ссылку</string>
-    <string name="test_link_subtitle">Вставьте любой URL HTTP/HTTPS, чтобы узнать, какое приложение откроет Android.</string>
+    <string name="test_link_subtitle">Вставьте любой URL или домен, чтобы узнать, какое приложение откроет Android.</string>
     <string name="test_link_check">Проверить обработчик</string>
     <string name="test_link_default_handler">Приложение по умолчанию</string>
     <string name="test_link_no_handler">Нет установленных приложений для открытия этого URL.</string>
@@ -98,12 +106,13 @@
     <string name="test_link_launch">Открыть ссылку</string>
     <string name="test_link_matching_apps">Подходящие приложения (%1$d)</string>
     <string name="test_link_browsers">Веб-браузеры (%1$d)</string>
+    <string name="test_link_other_handlers">Другие общие обработчики URL (%1$d)</string>
     <string name="test_link_direct_open">Открыть напрямую в %1$s</string>
-    <string name="test_link_no_matching_apps">Ни одно специализированное приложение не объявило фильтр intent для этого URL.</string>
+    <string name="test_link_no_matching_apps">Ни одно специализированное приложение не поддерживает открытие этого URL.</string>
     <string name="test_link_diag_links_disabled">В подходящих приложениях отключён параметр «Открывать поддерживаемые ссылки», поэтому Android открывает браузер.</string>
     <string name="test_link_diag_domain_not_approved">Хост %1$s не подтверждён и не включён ни в одном подходящем приложении, поэтому Android открывает браузер.</string>
     <string name="test_link_diag_host_mismatch">Установленные приложения поддерживают похожие хосты, но не %1$s.</string>
-    <string name="test_link_diag_competing">Несколько приложений претендуют на %1$s. Отключите конкурирующие приложения или выберите одно предпочтительное.</string>
+    <string name="test_link_diag_competing">Несколько приложений конкурируют за %1$s, поэтому Android показывает выбор или открывает браузер. Назначьте одно по умолчанию.</string>
     <string name="test_link_diag_browser_override">%1$s включено для %2$s, но Android всё равно открывает браузер. Попробуйте «Одобрить принудительно» или проверьте браузер по умолчанию и системные настройки ссылок.</string>
 
     <!-- Backup import/export -->
@@ -113,8 +122,9 @@
     <string name="import_summary_skipped_invalid">Пропущено (некорректные)</string>
     <string name="import_summary_failed">Ошибки</string>
 
-    <!-- About sheet -->
+    <!-- About & updates -->
     <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_credit">Создано Mazen_v500</string>
     <string name="about_check_updates">Проверить обновления</string>
     <string name="about_releases_subtitle">Открыть релизы GitHub</string>
     <string name="about_github_repo">Репозиторий GitHub</string>
@@ -138,6 +148,7 @@
     <string name="msg_domain_enabled">Включён домен %1$s</string>
     <string name="msg_domain_disabled">Отключён домен %1$s</string>
     <string name="msg_all_domains_enabled">Все домены включены для %1$s</string>
+    <string name="msg_all_domains_disabled">Все домены отключены для %1$s</string>
     <string name="msg_domains_updated">Успешно обновлено доменов: %1$d</string>
     <string name="msg_domains_updated_partial">Обновлено %1$d из %2$d доменов (пропущено %3$d, занятых другими приложениями)</string>
     <string name="msg_force_approved_success">Ссылки приложения принудительно одобрены</string>
@@ -175,16 +186,16 @@
     <string name="error_shizuku_stopped">Shizuku остановлен; перезапустите его в приложении Shizuku</string>
     <string name="error_shizuku_process_create">Не удалось создать процесс Shizuku</string>
     <string name="error_shizuku_exec_failed">Не удалось выполнить команду через Shizuku; убедитесь, что он запущен и авторизован</string>
+    <string name="error_domain_rejected_by_system">Android не применил %1$s (возможно, для этого домена уже подтверждено другое приложение — нажмите на домен, чтобы переназначить его).</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Создано Mazen_v500</string>
     <string name="action_compare">Сравнить</string>
-    <string name="action_use">Выбрать</string>
+    <string name="action_use">По умолчанию</string>
     <string name="badge_current">Текущее</string>
     <string name="badge_shared_count">Общий (%1$d)</string>
     <string name="badge_unverified_single">Не подтверждено</string>
-    <string name="domain_apps_make_handler">Открывать этот домен в %1$s</string>
-    <string name="domain_apps_sole_handler">Сейчас этот домен открывает %1$s</string>
+    <string name="domain_apps_make_handler">Сделать %1$s приложением по умолчанию</string>
+    <string name="domain_apps_sole_handler">%1$s открывает этот домен по умолчанию</string>
     <string name="domain_apps_subtitle">Зарегистрировано приложений: %1$d</string>
     <string name="domain_apps_wildcard_note">Домены с подстановочным знаком (*) нельзя назначить отдельно.</string>
     <string name="domain_state_links_off">Ссылки выкл.</string>
@@ -199,28 +210,54 @@
     <string name="settings_language_title">Язык приложения</string>
     <string name="settings_logs_count">Записей в журнале: %1$d</string>
     <string name="settings_logs_subtitle">Просмотр выполненных системных команд</string>
+    <string name="settings_open_shizuku_subtitle">Открыть приложение Shizuku</string>
     <string name="settings_requires_shizuku">Сначала подключите Shizuku</string>
     <string name="settings_section_about">О приложении и обновления</string>
     <string name="settings_section_appearance">Оформление</string>
     <string name="settings_section_backup">Резервное копирование</string>
     <string name="settings_section_diagnostics">Диагностика</string>
     <string name="settings_section_language">Язык</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_shell_logs_toggle_title">Включить журнал команд</string>
+    <string name="settings_shell_logs_toggle_subtitle">Сохранять выполненные системные команды в памяти</string>
+    <string name="settings_shizuku_not_installed">Не установлено</string>
+    <string name="settings_shizuku_repo_title">Репозиторий Shizuku на GitHub</string>
     <string name="settings_theme_title">Тема</string>
     <string name="settings_title">Настройки</string>
+    <string name="settings_user_guide_title">Руководство пользователя</string>
+    <string name="settings_user_guide_subtitle">Показать краткий обзор приложения ещё раз</string>
+    <string name="settings_view_shell_logs">Открыть журнал команд</string>
     <string name="theme_dark">Тёмная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_system">Как в системе</string>
 
-    <string name="settings_shell_logs_toggle_title">Включить журнал команд</string>
-    <string name="settings_shell_logs_toggle_subtitle">Сохранять выполненные системные команды в памяти</string>
-    <string name="settings_view_shell_logs">Открыть журнал команд</string>
-    <string name="detail_empty_pane_title">Выберите приложение</string>
-    <string name="detail_empty_pane_subtitle">Выберите приложение из списка, чтобы проверить и настроить его поддерживаемые ссылки.</string>
-    <string name="action_search">Поиск</string>
-    <string name="settings_section_shizuku">Shizuku</string>
-    <string name="settings_open_shizuku_subtitle">Открыть приложение Shizuku</string>
-    <string name="settings_shizuku_not_installed">Не установлено</string>
-    <string name="settings_shizuku_repo_title">Репозиторий Shizuku на GitHub</string>
-    <string name="badge_browser">Браузер</string>
-    <string name="error_domain_rejected_by_system">Android не применил %1$s (возможно, для этого домена уже подтверждено другое приложение — нажмите на домен, чтобы переназначить его).</string>
+    <!-- Onboarding walkthrough -->
+    <string name="onboarding_header">Краткий обзор</string>
+    <string name="onboarding_page_home_title">Верхняя панель и инструменты</string>
+    <string name="onboarding_page_home_subtitle">Быстрый доступ к проверке ссылок, поиску и настройкам.</string>
+    <string name="onboarding_item_test_link">Вставьте любой URL или домен, чтобы узнать, какое приложение откроет Android, и выяснить причину открытия в браузере.</string>
+    <string name="onboarding_item_settings">Настройте тему, динамические цвета и язык, сделайте резервную копию JSON, включите журнал команд, откройте Shizuku или повторите этот обзор.</string>
+    <string name="onboarding_item_search_title">Поиск и обновление потягиванием</string>
+    <string name="onboarding_item_search_body">Ищите по всем приложениям по названию, пакету, домену или вставленному URL. Потяните список вниз для обновления.</string>
+    <string name="onboarding_page_filters_title">Фильтры главного экрана</string>
+    <string name="onboarding_page_filters_subtitle">Переключайте фильтры, чтобы сразу видеть проблемные приложения.</string>
+    <string name="onboarding_filter_my_apps">Установленные пользователем сторонние приложения с веб-ссылками.</string>
+    <string name="onboarding_filter_all">Все пользовательские и системные приложения с веб-ссылками.</string>
+    <string name="onboarding_filter_unverified">Приложения с неподтверждёнными (1024) доменами, которые Android открывает в браузере.</string>
+    <string name="onboarding_filter_conflicts">Приложения, конкурирующие с другими за одни и те же домены.</string>
+    <string name="onboarding_page_detail_title">Управление и приоритет доменов</string>
+    <string name="onboarding_page_detail_subtitle">Умные кнопки подстраиваются под состояние приложения.</string>
+    <string name="onboarding_detail_master">Главный переключатель, разрешающий Android открывать поддерживаемые ссылки в этом приложении.</string>
+    <string name="onboarding_detail_smart_title">Карточка конфликта и «Одобрить принудительно»</string>
+    <string name="onboarding_detail_smart_body">Устраняет конфликты в одно нажатие или автоматически показывает «Одобрить принудительно» для неподтверждённых (1024) и отклонённых доменов.</string>
+    <string name="onboarding_detail_domains_title">Включить/отключить все и общие домены</string>
+    <string name="onboarding_detail_domains_body">Управляйте всеми доменами прямо из заголовка списка или нажмите на любой домен / метку «Общий», чтобы назначить приложение по умолчанию в одно нажатие.</string>
+    <string name="onboarding_page_menu_title">Меню приложения (⋮)</string>
+    <string name="onboarding_page_menu_subtitle">Системные ярлыки и ручное управление.</string>
+    <string name="onboarding_menu_system_title">Открыть приложение и настройки системы</string>
+    <string name="onboarding_menu_system_body">Запустите приложение напрямую или откройте системные разделы «О приложении» и «Открывать по умолчанию».</string>
+    <string name="onboarding_menu_manual_title">Ручное одобрение и перепроверка</string>
+    <string name="onboarding_menu_manual_body">«Одобрить принудительно» всегда доступно здесь, даже когда умная кнопка скрыта, вместе с пунктом «Перепроверить».</string>
+    <string name="onboarding_menu_reset_title">Сброс и открытие меню жестом</string>
+    <string name="onboarding_menu_reset_body">«Сбросить» возвращает настройки ссылок к значениям Android по умолчанию. Совет: зажмите ⋮ и проведите вниз, чтобы выбрать пункт одним движением.</string>
 </resources>

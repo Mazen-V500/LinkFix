@@ -11,24 +11,29 @@
     <string name="action_cancel">إلغاء</string>
     <string name="action_clear">مسح</string>
     <string name="action_close">إغلاق</string>
+    <string name="action_disable_all">تعطيل الكل</string>
     <string name="action_enable_all">تفعيل الكل</string>
     <string name="action_export_backup">تصدير إعدادات الروابط (JSON)</string>
     <string name="action_force_approve">اعتماد إجباري</string>
+    <string name="action_get_started">ابدأ الآن</string>
     <string name="action_import_backup">استيراد إعدادات الروابط (JSON)</string>
     <string name="action_inspect_package">فحص الحزمة: %1$s</string>
     <string name="action_more_options">خيارات إضافية</string>
+    <string name="action_next">التالي</string>
     <string name="action_ok">حسناً</string>
     <string name="action_open_app">فتح التطبيق</string>
     <string name="action_paste">لصق</string>
     <string name="action_recheck">إعادة الفحص</string>
     <string name="action_refresh_status">تحديث الحالة</string>
     <string name="action_reset">إعادة ضبط</string>
-    <string name="action_resolve_conflicts">تعطيل المتعارض واعتماد هذا التطبيق</string>
+    <string name="action_resolve_conflicts">تعطيل التطبيقات المتعارضة واعتماد هذا التطبيق</string>
     <string name="action_retry">إعادة المحاولة</string>
     <string name="action_reverify">إعادة التحقق</string>
+    <string name="action_search">بحث</string>
     <string name="action_show_all_apps">عرض جميع التطبيقات</string>
-    <string name="action_system_app_settings">إعدادات التطبيق في النظام</string>
-    <string name="action_system_open_by_default">صفحة الفتح افتراضياً في النظام</string>
+    <string name="action_skip">تخطي</string>
+    <string name="action_system_app_settings">معلومات التطبيق</string>
+    <string name="action_system_open_by_default">إعدادات الفتح افتراضياً</string>
     <string name="action_test_link">اختبار رابط</string>
     <string name="action_try_link">فتح الرابط</string>
 
@@ -44,10 +49,11 @@
     <string name="loading_app_links">جارٍ قراءة قاعدة بيانات الروابط من النظام…</string>
     <string name="empty_matching_apps">لا توجد تطبيقات مطابقة</string>
     <string name="section_direct_inspect">تطبيقات مثبّتة — فحص مباشر</string>
-    <string name="direct_inspect_hint">اضغط لفحص وإدارة روابط هذه الحزمة مباشرة</string>
+    <string name="direct_inspect_hint">اضغط لفحص وإدارة روابط هذه الحزمة مباشرةً</string>
 
     <!-- Badges -->
     <string name="badge_active_ratio">مفعّل (%1$d/%2$d)</string>
+    <string name="badge_browser">متصفح</string>
     <string name="badge_disabled">معطّل</string>
     <string name="badge_unverified_count">غير موثّق: %1$d</string>
     <string name="badge_conflict_single">تعارض</string>
@@ -56,54 +62,57 @@
 
     <!-- App detail screen -->
     <string name="detail_open_supported_links">فتح الروابط المدعومة</string>
-    <string name="detail_open_supported_links_desc">السماح لنظام أندرويد بفتح الروابط الموثّقة أو المحددة في هذا التطبيق</string>
-    <string name="detail_conflict_title">يوجد تعارض مع تطبيق آخر</string>
-    <string name="detail_conflict_body">التطبيقات التالية تستحوذ حالياً على بعض نفس النطاقات: %1$s. في أندرويد لا يمكن إلا لتطبيق واحد فقط فتح نفس الرابط تلقائياً.</string>
+    <string name="detail_open_supported_links_desc">السماح لنظام أندرويد بفتح الروابط الموثّقة أو المختارة داخل هذا التطبيق</string>
+    <string name="detail_conflict_title">تعارض مع تطبيق آخر</string>
+    <string name="detail_conflict_body">تشترك التطبيقات التالية في بعض النطاقات نفسها: %1$s. يتيح أندرويد لتطبيق واحد فقط فتح الرابط تلقائياً.</string>
     <string name="detail_supported_domains">النطاقات المدعومة (%1$d)</string>
-    <string name="detail_no_domains">لم يُبلّغ النظام عن أي نطاقات ويب لهذه الحزمة.</string>
+    <string name="detail_no_domains">لم يُسجّل النظام أي نطاقات ويب لهذه الحزمة.</string>
+    <string name="detail_empty_pane_title">اختر تطبيقاً</string>
+    <string name="detail_empty_pane_subtitle">اختر تطبيقاً من القائمة لفحص روابطه المدعومة وإدارتها.</string>
     <string name="reset_confirm_title">إعادة ضبط روابط التطبيق؟</string>
-    <string name="reset_confirm_body">سيؤدي ذلك إلى إعادة ضبط حالة التحقق واختيارات النطاقات لتطبيق %1$s إلى إعدادات أندرويد الافتراضية.</string>
+    <string name="reset_confirm_body">سيُعيد هذا الإجراء حالة التحقق واختيارات النطاقات لتطبيق %1$s إلى إعدادات أندرويد الافتراضية.</string>
 
     <!-- Domain states -->
     <string name="domain_state_verified">موثّق</string>
     <string name="domain_state_approved">معتمد إجبارياً</string>
-    <string name="domain_state_system">إعداد نظام</string>
+    <string name="domain_state_system">مضبوط من النظام</string>
     <string name="domain_state_user_enabled">مفعّل يدوياً</string>
     <string name="domain_state_user_disabled">معطّل يدوياً</string>
     <string name="domain_state_unverified_code">غير موثّق (%1$s)</string>
-    <string name="domain_state_none">غير محدد</string>
+    <string name="domain_state_none">غير محدّد</string>
 
     <!-- Shizuku setup -->
     <string name="shizuku_checking">جارٍ فحص حالة Shizuku…</string>
     <string name="shizuku_connecting">جارٍ الاتصال بخدمة Shizuku Shell…</string>
     <string name="shizuku_not_installed_title">تطبيق Shizuku غير مثبّت</string>
-    <string name="shizuku_not_installed_body">يستخدم LinkFix تطبيق Shizuku لإدارة روابط أندرويد بصلاحيات ADB Shell — بدون روت وبدون كمبيوتر.</string>
-    <string name="shizuku_download">تحميل Shizuku من Google Play</string>
+    <string name="shizuku_not_installed_body">يعتمد LinkFix على Shizuku لإدارة روابط أندرويد بصلاحيات ADB Shell — بدون روت وبدون حاسوب.</string>
+    <string name="shizuku_download">تنزيل Shizuku من Google Play</string>
     <string name="shizuku_not_running_title">خدمة Shizuku غير مشغّلة</string>
-    <string name="shizuku_not_running_body">افتح Shizuku وشغّل الخدمة عبر تصحيح الأخطاء اللاسلكي (في أجهزة HONOR/Huawei فعّل خيار «السماح بتصحيح أخطاء ADB في وضع الشحن فقط» من خيارات المطوّر)، ثم ارجع إلى هنا.</string>
+    <string name="shizuku_not_running_body">افتح Shizuku وشغّل الخدمة عبر تصحيح الأخطاء اللاسلكي (على أجهزة HONOR وHuawei فعّل «السماح بتصحيح أخطاء ADB في وضع الشحن فقط» من خيارات المطوّر)، ثم عد إلى هنا.</string>
     <string name="shizuku_open">فتح Shizuku</string>
     <string name="shizuku_permission_title">مطلوب إذن Shizuku</string>
-    <string name="shizuku_permission_body">خدمة Shizuku تعمل بنجاح. امنح LinkFix صلاحية قراءة وتعديل روابط تطبيقاتك عبر ADB Shell.</string>
+    <string name="shizuku_permission_body">خدمة Shizuku تعمل بنجاح. امنح LinkFix الإذن لقراءة روابط تطبيقاتك وتعديلها عبر ADB Shell.</string>
     <string name="shizuku_grant_permission">منح الإذن</string>
     <string name="shizuku_error_title">تعذّر الاتصال</string>
 
     <!-- Test link sheet -->
     <string name="test_link_title">اختبار رابط</string>
-    <string name="test_link_subtitle">الصق أي رابط HTTP أو HTTPS لمعرفة التطبيق الذي سيفتحه أندرويد.</string>
-    <string name="test_link_check">فحص التطبيق المسؤول</string>
+    <string name="test_link_subtitle">الصق أي رابط أو نطاق لمعرفة التطبيق الذي سيفتحه أندرويد.</string>
+    <string name="test_link_check">فحص التوجيه</string>
     <string name="test_link_default_handler">التطبيق الافتراضي</string>
     <string name="test_link_no_handler">لا يوجد تطبيق مثبّت يمكنه فتح هذا الرابط.</string>
     <string name="test_link_system_chooser">قائمة اختيار أندرويد</string>
-    <string name="test_link_system_chooser_desc">سيسألك أندرويد في كل مرة عن التطبيق الذي تريد استخدامه.</string>
+    <string name="test_link_system_chooser_desc">سيسألك أندرويد في كل مرة عن التطبيق الذي تريد الفتح به.</string>
     <string name="test_link_launch">فتح الرابط الآن</string>
     <string name="test_link_matching_apps">التطبيقات المتوافقة (%1$d)</string>
     <string name="test_link_browsers">متصفحات الويب (%1$d)</string>
+    <string name="test_link_other_handlers">تطبيقات عامة أخرى للروابط (%1$d)</string>
     <string name="test_link_direct_open">فتح مباشرةً في %1$s</string>
-    <string name="test_link_no_matching_apps">لا يوجد تطبيق مخصص يعلن عن فلتر روابط لهذا العنوان.</string>
+    <string name="test_link_no_matching_apps">لا يوجد تطبيق مخصص يدعم فتح هذا الرابط.</string>
     <string name="test_link_diag_links_disabled">خيار «فتح الروابط المدعومة» متوقف في التطبيقات المتوافقة، لذلك يفتح أندرويد المتصفح بدلاً منها.</string>
     <string name="test_link_diag_domain_not_approved">النطاق %1$s غير موثّق أو غير مفعّل لأي تطبيق متوافق، لذلك يحوّل أندرويد الرابط إلى المتصفح.</string>
-    <string name="test_link_diag_host_mismatch">التطبيقات المثبّتة تتعامل مع نطاقات ذات صلة، ولكن ليس مع %1$s تحديداً.</string>
-    <string name="test_link_diag_competing">تتنافس عدة تطبيقات على %1$s. عطّل التطبيقات المنافسة أو عيّن تطبيقاً مفضلاً واحداً.</string>
+    <string name="test_link_diag_host_mismatch">توجد تطبيقات مثبّتة تدعم نطاقات مشابهة، لكنها لا تغطي %1$s تحديداً.</string>
+    <string name="test_link_diag_competing">تتنافس عدة تطبيقات على %1$s، لذلك يعرض أندرويد قائمة الاختيار أو يفتح المتصفح. اختر تطبيقاً افتراضياً واحداً.</string>
     <string name="test_link_diag_browser_override">التطبيق %1$s مفعّل للنطاق %2$s، ومع ذلك لا يزال أندرويد يفتح المتصفح. جرّب «اعتماد إجباري» أو راجع المتصفح الافتراضي وإعدادات الروابط في النظام.</string>
 
     <!-- Backup import/export -->
@@ -111,10 +120,11 @@
     <string name="import_summary_restored">تمت استعادتها</string>
     <string name="import_summary_skipped_missing">تم تخطيها (غير مثبّتة)</string>
     <string name="import_summary_skipped_invalid">تم تخطيها (غير صالحة)</string>
-    <string name="import_summary_failed">فشل استعادتها</string>
+    <string name="import_summary_failed">تعذّرت استعادتها</string>
 
-    <!-- About sheet -->
+    <!-- About & updates -->
     <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_credit">تم التطوير بواسطة Mazen_v500</string>
     <string name="about_check_updates">التحقق من التحديثات</string>
     <string name="about_releases_subtitle">فتح صفحة الإصدارات على GitHub</string>
     <string name="about_github_repo">مستودع GitHub</string>
@@ -123,7 +133,7 @@
 
     <!-- Logs & crash dialogs -->
     <string name="logs_title">سجل أوامر النظام</string>
-    <string name="logs_empty">لم يتم تنفيذ أي أوامر بعد.</string>
+    <string name="logs_empty">لم يُنفّذ أي أمر بعد.</string>
     <string name="logs_copy">نسخ السجل</string>
     <string name="log_no_output">(بدون مخرجات)</string>
     <string name="log_line_count">(%1$d سطر)</string>
@@ -138,89 +148,116 @@
     <string name="msg_domain_enabled">تم تفعيل النطاق %1$s</string>
     <string name="msg_domain_disabled">تم تعطيل النطاق %1$s</string>
     <string name="msg_all_domains_enabled">تم تفعيل جميع النطاقات لتطبيق %1$s</string>
+    <string name="msg_all_domains_disabled">تم تعطيل جميع النطاقات لتطبيق %1$s</string>
     <string name="msg_domains_updated">تم تحديث %1$d نطاق بنجاح</string>
-    <string name="msg_domains_updated_partial">تم تحديث %1$d من %2$d نطاق (تم تخطي %3$d مملوكة لتطبيقات أخرى)</string>
+    <string name="msg_domains_updated_partial">تم تحديث %1$d من %2$d نطاق (تُخطّي %3$d مملوكة لتطبيقات أخرى)</string>
     <string name="msg_force_approved_success">تم الاعتماد الإجباري لروابط التطبيق بنجاح</string>
     <string name="msg_force_approved_app">تم الاعتماد الإجباري لروابط %1$s</string>
     <string name="msg_conflicts_resolved">تم تعطيل التطبيقات المتعارضة واعتماد %1$s</string>
     <string name="msg_reset_success">تمت إعادة ضبط الروابط</string>
     <string name="msg_reset_app">تمت إعادة ضبط روابط %1$s</string>
-    <string name="msg_reverify_sent">تم إرسال طلب إعادة التحقق إلى النظام</string>
+    <string name="msg_reverify_sent">تم إرسال طلب إعادة التحقق إلى أندرويد</string>
 
     <!-- Errors -->
     <string name="error_unexpected">خطأ غير متوقع: %1$s</string>
     <string name="error_invalid_package">اسم حزمة غير صالح: %1$s</string>
     <string name="error_invalid_url">أدخل رابط HTTP أو HTTPS صالحاً</string>
-    <string name="error_command_rejected">تم رفض الأمر بواسطة سياسة الأمان</string>
+    <string name="error_command_rejected">رفضت سياسة الأمان تنفيذ هذا الأمر</string>
     <string name="error_command_timeout">انتهت مهلة تنفيذ الأمر بعد 20 ثانية</string>
     <string name="error_command_failed_exit">فشل تنفيذ الأمر (رمز الخروج %1$d)</string>
     <string name="error_exit_code">رمز الخطأ %1$d</string>
-    <string name="error_pm_get_links_failed">فشل قراءة روابط التطبيقات: %1$s</string>
-    <string name="error_enable_links_failed">فشل تفعيل فتح الروابط (رمز الخروج %1$d)</string>
+    <string name="error_pm_get_links_failed">تعذّرت قراءة روابط التطبيقات: %1$s</string>
+    <string name="error_enable_links_failed">تعذّر تفعيل فتح الروابط (رمز الخروج %1$d)</string>
     <string name="error_no_domains_updated">تعذّر تعديل أي نطاق: %1$s</string>
-    <string name="error_reset_failed">فشل إعادة ضبط الروابط (رمز الخروج %1$d)</string>
-    <string name="error_reverify_failed">فشل إعادة التحقق من الروابط (رمز الخروج %1$d)</string>
-    <string name="error_inspect_package_failed">فشل فحص الحزمة: %1$s</string>
-    <string name="error_load_links_failed">فشل تحميل روابط التطبيقات: %1$s</string>
-    <string name="error_action_failed">فشل الإجراء: %1$s</string>
+    <string name="error_reset_failed">تعذّرت إعادة ضبط الروابط (رمز الخروج %1$d)</string>
+    <string name="error_reverify_failed">تعذّرت إعادة التحقق من الروابط (رمز الخروج %1$d)</string>
+    <string name="error_inspect_package_failed">تعذّر فحص الحزمة: %1$s</string>
+    <string name="error_load_links_failed">تعذّر تحميل روابط التطبيقات: %1$s</string>
+    <string name="error_action_failed">تعذّر تنفيذ الإجراء: %1$s</string>
     <string name="error_launch_app_failed">تعذّر تشغيل هذا التطبيق</string>
-    <string name="error_open_file_failed">تعذّر فتح الملف المحدد</string>
-    <string name="error_export_failed">فشل التصدير: %1$s</string>
-    <string name="error_import_failed">فشل الاستيراد: %1$s</string>
-    <string name="error_backup_too_large">حجم ملف النسخة الاحتياطية يتجاوز الحد الأقصى (2 ميغابايت)</string>
+    <string name="error_open_file_failed">تعذّر فتح الملف المحدّد</string>
+    <string name="error_export_failed">تعذّر التصدير: %1$s</string>
+    <string name="error_import_failed">تعذّر الاستيراد: %1$s</string>
+    <string name="error_backup_too_large">يتجاوز حجم النسخة الاحتياطية الحد الأقصى (2 ميغابايت)</string>
     <string name="error_shizuku_bind_failed">تعذّر الاتصال بخدمة Shizuku Shell</string>
-    <string name="error_shizuku_outdated">إصدار Shizuku قديم جداً؛ يرجى تحديثه</string>
-    <string name="error_shizuku_permission_request">فشل طلب الإذن</string>
+    <string name="error_shizuku_outdated">إصدار Shizuku قديم جداً؛ يُرجى تحديثه</string>
+    <string name="error_shizuku_permission_request">تعذّر طلب الإذن</string>
     <string name="error_shizuku_service_start">تعذّر تشغيل خدمة Shell</string>
     <string name="error_shizuku_stopped">توقفت خدمة Shizuku؛ أعد تشغيلها من تطبيق Shizuku</string>
-    <string name="error_shizuku_process_create">فشل إنشاء عملية Shizuku</string>
-    <string name="error_shizuku_exec_failed">تعذّر تنفيذ الأمر عبر Shizuku؛ تأكد أنه يعمل ومنحته الإذن</string>
+    <string name="error_shizuku_process_create">تعذّر بدء عملية Shizuku</string>
+    <string name="error_shizuku_exec_failed">تعذّر تنفيذ الأمر عبر Shizuku؛ تأكد من تشغيله ومنحه الإذن</string>
+    <string name="error_domain_rejected_by_system">لم يطبّق أندرويد النطاق %1$s (قد يكون تطبيق آخر موثّقاً له بالفعل — اضغط على النطاق لتعيين الافتراضي).</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">تم التطوير بواسطة Mazen_v500</string>
     <string name="action_compare">مقارنة</string>
-    <string name="action_use">اختيار</string>
+    <string name="action_use">تعيين افتراضياً</string>
     <string name="badge_current">الحالي</string>
     <string name="badge_shared_count">مشترك (%1$d)</string>
     <string name="badge_unverified_single">غير موثّق</string>
-    <string name="domain_apps_make_handler">اجعل %1$s يفتح هذا النطاق</string>
-    <string name="domain_apps_sole_handler">يتولى %1$s حالياً فتح هذا النطاق</string>
+    <string name="domain_apps_make_handler">تعيين %1$s افتراضياً لهذا النطاق</string>
+    <string name="domain_apps_sole_handler">%1$s هو التطبيق الافتراضي لهذا النطاق</string>
     <string name="domain_apps_subtitle">%1$d تطبيق مسجّل لهذا النطاق</string>
-    <string name="domain_apps_wildcard_note">لا يمكن تعيين النطاقات ذات البدل (*) بشكل فردي.</string>
+    <string name="domain_apps_wildcard_note">لا يمكن تخصيص النطاقات العامة (*) بشكل منفرد.</string>
     <string name="domain_state_links_off">الروابط متوقفة</string>
     <string name="error_invalid_domain">نطاق غير صالح أو غير مدعوم: %1$s</string>
     <string name="language_system">افتراضي النظام</string>
     <string name="msg_domain_assigned">تم تعيين %1$s لتطبيق %2$s</string>
-    <string name="search_domain_compare_title">%1$d تطبيقات تطالب بـ %2$s</string>
+    <string name="search_domain_compare_title">%1$d تطبيقات تدعم النطاق %2$s</string>
     <string name="settings_dynamic_color_subtitle">استخدام ألوان الخلفية (Material You)</string>
     <string name="settings_dynamic_color_title">الألوان الديناميكية</string>
-    <string name="settings_export_subtitle">حفظ حالات الروابط والنطاقات المحددة في ملف</string>
+    <string name="settings_export_subtitle">حفظ حالات الروابط والنطاقات المختارة في ملف</string>
     <string name="settings_import_subtitle">استعادة إعدادات الروابط للتطبيقات المثبّتة</string>
     <string name="settings_language_title">لغة التطبيق</string>
     <string name="settings_logs_count">%1$d سجل محفوظ</string>
     <string name="settings_logs_subtitle">عرض أوامر النظام المنفّذة</string>
-    <string name="settings_requires_shizuku">شغّل Shizuku أولاً لاستخدام هذا الخيار</string>
+    <string name="settings_open_shizuku_subtitle">فتح تطبيق Shizuku</string>
+    <string name="settings_requires_shizuku">اتصل بـ Shizuku أولاً لاستخدام هذا الخيار</string>
     <string name="settings_section_about">حول التطبيق والتحديثات</string>
     <string name="settings_section_appearance">المظهر</string>
     <string name="settings_section_backup">النسخ الاحتياطي والاستعادة</string>
     <string name="settings_section_diagnostics">التشخيص</string>
     <string name="settings_section_language">اللغة</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_shell_logs_toggle_title">تفعيل سجل الأوامر</string>
+    <string name="settings_shell_logs_toggle_subtitle">حفظ أوامر النظام المنفّذة مؤقتاً في الذاكرة</string>
+    <string name="settings_shizuku_not_installed">غير مثبّت</string>
+    <string name="settings_shizuku_repo_title">مستودع Shizuku على GitHub</string>
     <string name="settings_theme_title">السمة</string>
     <string name="settings_title">الإعدادات</string>
+    <string name="settings_user_guide_title">دليل الاستخدام</string>
+    <string name="settings_user_guide_subtitle">إعادة عرض الجولة التعريفية السريعة</string>
+    <string name="settings_view_shell_logs">عرض سجل الأوامر</string>
     <string name="theme_dark">داكن</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_system">افتراضي النظام</string>
 
-    <string name="settings_shell_logs_toggle_title">تفعيل سجل الأوامر</string>
-    <string name="settings_shell_logs_toggle_subtitle">تسجيل أوامر النظام المنفّذة في الذاكرة</string>
-    <string name="settings_view_shell_logs">عرض سجل الأوامر</string>
-    <string name="detail_empty_pane_title">اختر تطبيقًا</string>
-    <string name="detail_empty_pane_subtitle">اختر تطبيقًا من القائمة لفحص الروابط المدعومة وإدارتها.</string>
-    <string name="action_search">بحث</string>
-    <string name="settings_section_shizuku">Shizuku</string>
-    <string name="settings_open_shizuku_subtitle">فتح تطبيق Shizuku المرافق</string>
-    <string name="settings_shizuku_not_installed">غير مثبّت</string>
-    <string name="settings_shizuku_repo_title">مستودع Shizuku على GitHub</string>
-    <string name="badge_browser">متصفح</string>
-    <string name="error_domain_rejected_by_system">لم يطبّق أندرويد النطاق %1$s (قد يكون تطبيق آخر موثّقاً له بالفعل — اضغط على النطاق لإعادة تعيينه).</string>
+    <!-- Onboarding walkthrough -->
+    <string name="onboarding_header">جولة سريعة</string>
+    <string name="onboarding_page_home_title">الشريط العلوي والأدوات السريعة</string>
+    <string name="onboarding_page_home_subtitle">كل ما تحتاجه للوصول السريع من الشاشة الرئيسية.</string>
+    <string name="onboarding_item_test_link">الصق أي رابط أو نطاق لمعرفة التطبيق الذي يفتحه أندرويد، واستعراض التطبيقات المتوافقة، وتشخيص سبب الفتح في المتصفح.</string>
+    <string name="onboarding_item_settings">تحكّم بالسمة والألوان الديناميكية واللغة، وصدّر أو استعد النسخ الاحتياطية (JSON)، وفعّل سجل الأوامر، وافتح Shizuku، أو أعد عرض هذا الدليل في أي وقت.</string>
+    <string name="onboarding_item_search_title">البحث والتحديث بالسحب</string>
+    <string name="onboarding_item_search_body">ابحث في جميع التطبيقات بالاسم أو الحزمة أو النطاق أو بلصق رابط كامل. اسحب للأسفل أعلى القائمة لتحديث حالات الروابط من النظام.</string>
+    <string name="onboarding_page_filters_title">فلاتر الشاشة الرئيسية</string>
+    <string name="onboarding_page_filters_subtitle">بدّل بين الفلاتر للوصول السريع إلى التطبيقات التي تحتاج معالجة.</string>
+    <string name="onboarding_filter_my_apps">تطبيقاتك المثبّتة من خارج النظام التي تدعم روابط الويب.</string>
+    <string name="onboarding_filter_all">جميع التطبيقات المثبّتة وتطبيقات النظام التي تدعم روابط الويب.</string>
+    <string name="onboarding_filter_unverified">التطبيقات التي تحتوي على نطاقات غير موثّقة (1024) يفتحها أندرويد في المتصفح افتراضياً.</string>
+    <string name="onboarding_filter_conflicts">التطبيقات التي تتنافس مع تطبيق آخر مثبّت على النطاقات نفسها.</string>
+    <string name="onboarding_page_detail_title">التحكّم بالتطبيق وأولوية النطاقات</string>
+    <string name="onboarding_page_detail_subtitle">أزرار ذكية تتكيّف تلقائياً مع حالة كل تطبيق.</string>
+    <string name="onboarding_detail_master">المفتاح الرئيسي للسماح لأندرويد بفتح الروابط المدعومة مباشرةً داخل هذا التطبيق.</string>
+    <string name="onboarding_detail_smart_title">بطاقة التعارض وزر الاعتماد الإجباري الذكي</string>
+    <string name="onboarding_detail_smart_body">يعالج التعارضات بنقرة واحدة عند وجود تطبيق منافس، أو يُظهر زر «اعتماد إجباري» تلقائياً عندما تحتاج النطاقات غير الموثّقة (1024) أو المرفوضة إلى اعتماد مباشر.</string>
+    <string name="onboarding_detail_domains_title">تفعيل/تعطيل الكل والنطاقات المشتركة</string>
+    <string name="onboarding_detail_domains_body">فعّل أو عطّل جميع النطاقات من عنوان القائمة مباشرةً، أو اضغط على أي نطاق أو شارة «مشترك» لتعيين تطبيق واحد افتراضياً بنقرة واحدة.</string>
+    <string name="onboarding_page_menu_title">قائمة الخيارات الإضافية (⋮)</string>
+    <string name="onboarding_page_menu_subtitle">اختصارات النظام والتحكّم اليدوي داخل صفحة التطبيق.</string>
+    <string name="onboarding_menu_system_title">فتح التطبيق وإعدادات النظام</string>
+    <string name="onboarding_menu_system_body">شغّل التطبيق مباشرةً أو انتقل إلى صفحة معلومات التطبيق وإعدادات الفتح افتراضياً في أندرويد.</string>
+    <string name="onboarding_menu_manual_title">الاعتماد الإجباري اليدوي وإعادة التحقق</string>
+    <string name="onboarding_menu_manual_body">يبقى خيار «اعتماد إجباري» متاحاً هنا دائماً حتى عند إخفاء الزر الذكي، إلى جانب «إعادة التحقق» لإعادة فحص النطاقات في النظام.</string>
+    <string name="onboarding_menu_reset_title">إعادة الضبط والسحب لفتح القائمة</string>
+    <string name="onboarding_menu_reset_body">يُعيد خيار «إعادة ضبط» حالة الروابط إلى إعدادات أندرويد الافتراضية. تلميح: اضغط مطولاً واسحب لأسفل من أيقونة ⋮ للتنقّل بين الخيارات بحركة واحدة.</string>
 </resources>

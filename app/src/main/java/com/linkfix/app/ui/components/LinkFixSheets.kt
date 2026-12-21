@@ -44,6 +44,8 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Search
@@ -69,7 +71,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -203,7 +208,7 @@ fun DomainAppsSheet(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
     val isWildcard = domain.startsWith("*")
-    val activeClaims = claims.filter { it.isHandlingDomain }
+    val claimedHolders = claims.filter { it.holdsDomainClaim }
     val preferredClaim = preferredPackageName?.let { pkg -> claims.firstOrNull { it.packageName == pkg } }
 
     ModalBottomSheet(
@@ -253,10 +258,15 @@ fun DomainAppsSheet(
                 }
             }
 
+            val showTopPrimaryCta = preferredClaim != null &&
+                canMutate &&
+                !isWildcard &&
+                !(preferredClaim.isHandlingDomain && claimedHolders.size == 1)
+
             if (preferredClaim != null) {
-                val isSoleHandler = preferredClaim.isHandlingDomain && activeClaims.size == 1
-                if (canMutate && !isWildcard && !isSoleHandler) {
-                    val competing = activeClaims
+                val isSoleHandler = preferredClaim.isHandlingDomain && claimedHolders.size == 1
+                if (showTopPrimaryCta) {
+                    val competing = claimedHolders
                         .map { it.packageName }
                         .filter { it != preferredClaim.packageName }
                     Button(
@@ -318,10 +328,12 @@ fun DomainAppsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 claims.forEach { claim ->
                     val isCurrent = claim.packageName == preferredPackageName
-                    val showInlineUse = preferredClaim == null &&
-                        canMutate &&
+                    val isSoleOwner = claim.isHandlingDomain && claimedHolders.size == 1
+                    val duplicatedByTopCta = isCurrent && showTopPrimaryCta
+                    val showInlineSetDefault = canMutate &&
                         !isWildcard &&
-                        (!claim.isHandlingDomain || activeClaims.size > 1)
+                        !isSoleOwner &&
+                        !duplicatedByTopCta
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -372,8 +384,8 @@ fun DomainAppsSheet(
                                     linkHandlingAllowed = claim.linkHandlingAllowed
                                 )
                             }
-                            if (showInlineUse) {
-                                val competing = activeClaims
+                            if (showInlineSetDefault) {
+                                val competing = claimedHolders
                                     .map { it.packageName }
                                     .filter { it != claim.packageName }
                                 TextButton(
@@ -528,7 +540,9 @@ fun TestLinkBottomSheet(
                 val res = result ?: return@AnimatedVisibility
                 val appHandlers = res.appHandlers
                 val browserHandlers = res.browserHandlers
+                val genericUrlHandlers = res.genericUrlHandlers
                 val defaultHandler = res.defaultHandler
+                var showGenericHandlers by remember(res.normalizedUrl) { mutableStateOf(false) }
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -537,11 +551,16 @@ fun TestLinkBottomSheet(
                         color = MaterialTheme.colorScheme.primary
                     )
 
+                    val isNonDedicatedDefault = defaultHandler != null && (
+                        defaultHandler.isSystemChooser ||
+                            defaultHandler.isBrowser ||
+                            defaultHandler.isGenericUrlHandler
+                        )
                     val cardColors = when {
                         defaultHandler == null -> CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         )
-                        defaultHandler.isSystemChooser || defaultHandler.isBrowser -> CardDefaults.cardColors(
+                        isNonDedicatedDefault -> CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer
                         )
                         else -> CardDefaults.cardColors(
@@ -550,8 +569,7 @@ fun TestLinkBottomSheet(
                     }
                     val cardContentColor = when {
                         defaultHandler == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                        defaultHandler.isSystemChooser || defaultHandler.isBrowser ->
-                            MaterialTheme.colorScheme.onSecondaryContainer
+                        isNonDedicatedDefault -> MaterialTheme.colorScheme.onSecondaryContainer
                         else -> MaterialTheme.colorScheme.onPrimaryContainer
                     }
 
@@ -607,6 +625,19 @@ fun TestLinkBottomSheet(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = cardContentColor
                                         )
+                                        res.resolvedComponentByPm?.let { component ->
+                                            Spacer(Modifier.height(2.dp))
+                                            LtrContent {
+                                                Text(
+                                                    text = component,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = cardContentColor.copy(alpha = 0.72f),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                                 else -> {
@@ -656,7 +687,7 @@ fun TestLinkBottomSheet(
                                         }
                                     }
                                     Icon(
-                                        imageVector = if (defaultHandler.isBrowser) {
+                                        imageVector = if (defaultHandler.isBrowser || defaultHandler.isGenericUrlHandler) {
                                             Icons.Rounded.Language
                                         } else {
                                             Icons.Rounded.CheckCircle
@@ -802,6 +833,63 @@ fun TestLinkBottomSheet(
                                         )
                                     }
                                 )
+                            }
+                        }
+                    }
+
+                    if (genericUrlHandlers.isNotEmpty()) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .clickable { showGenericHandlers = !showGenericHandlers }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.test_link_other_handlers,
+                                        genericUrlHandlers.size
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = if (showGenericHandlers) {
+                                        Icons.Rounded.ExpandLess
+                                    } else {
+                                        Icons.Rounded.ExpandMore
+                                    },
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(visible = showGenericHandlers) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                genericUrlHandlers.forEach { handler ->
+                                    TestLinkHandlerRow(
+                                        handler = handler,
+                                        canInspect = canInspectPackages,
+                                        onInspect = { onInspectPackage(handler.packageName) },
+                                        onDirectLaunch = {
+                                            openUrlInComponent(
+                                                context = context,
+                                                rawUrl = res.normalizedUrl,
+                                                packageName = handler.packageName,
+                                                activityName = handler.activityName
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

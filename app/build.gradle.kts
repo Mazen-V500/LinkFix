@@ -33,8 +33,8 @@ android {
         applicationId = "com.linkfix.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.5.1"
+        versionCode = 18
+        versionName = "1.5.2"
 
         vectorDrawables {
             useSupportLibrary = true

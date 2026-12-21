@@ -11,12 +11,15 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_clear">Limpiar</string>
     <string name="action_close">Cerrar</string>
+    <string name="action_disable_all">Desactivar todos</string>
     <string name="action_enable_all">Activar todos</string>
     <string name="action_export_backup">Exportar ajustes de enlaces (JSON)</string>
     <string name="action_force_approve">Forzar aprobación</string>
+    <string name="action_get_started">Empezar</string>
     <string name="action_import_backup">Importar ajustes de enlaces (JSON)</string>
     <string name="action_inspect_package">Inspeccionar paquete: %1$s</string>
     <string name="action_more_options">Más opciones</string>
+    <string name="action_next">Siguiente</string>
     <string name="action_ok">Aceptar</string>
     <string name="action_open_app">Abrir aplicación</string>
     <string name="action_paste">Pegar</string>
@@ -26,9 +29,11 @@
     <string name="action_resolve_conflicts">Desactivar en conflicto y aprobar esta app</string>
     <string name="action_retry">Reintentar</string>
     <string name="action_reverify">Volver a verificar</string>
+    <string name="action_search">Buscar</string>
     <string name="action_show_all_apps">Mostrar todas las apps</string>
-    <string name="action_system_app_settings">Ajustes de la app en el sistema</string>
-    <string name="action_system_open_by_default">Ajustes de abrir de forma predeterminada</string>
+    <string name="action_skip">Omitir</string>
+    <string name="action_system_app_settings">Información de la app</string>
+    <string name="action_system_open_by_default">Abrir de forma predeterminada</string>
     <string name="action_test_link">Probar enlace</string>
     <string name="action_try_link">Abrir enlace</string>
 
@@ -48,6 +53,7 @@
 
     <!-- Badges -->
     <string name="badge_active_ratio">Activo (%1$d/%2$d)</string>
+    <string name="badge_browser">Navegador</string>
     <string name="badge_disabled">Desactivado</string>
     <string name="badge_unverified_count">Sin verificar: %1$d</string>
     <string name="badge_conflict_single">Conflicto</string>
@@ -61,12 +67,14 @@
     <string name="detail_conflict_body">Las siguientes aplicaciones reclaman actualmente algunos de los mismos dominios: %1$s. Android solo permite que una app gestione un enlace a la vez.</string>
     <string name="detail_supported_domains">Dominios compatibles (%1$d)</string>
     <string name="detail_no_domains">No se informaron dominios web para este paquete.</string>
+    <string name="detail_empty_pane_title">Selecciona una aplicación</string>
+    <string name="detail_empty_pane_subtitle">Elige una aplicación de la lista para inspeccionar y gestionar sus enlaces compatibles.</string>
     <string name="reset_confirm_title">¿Restablecer los enlaces de la app?</string>
     <string name="reset_confirm_body">Esto restablecerá la verificación de enlaces y la selección de dominios de %1$s a los valores predeterminados de Android.</string>
 
     <!-- Domain states -->
     <string name="domain_state_verified">Verificado</string>
-    <string name="domain_state_approved">Aprobado a la fuerza</string>
+    <string name="domain_state_approved">Aprobación forzada</string>
     <string name="domain_state_system">Configurado por el sistema</string>
     <string name="domain_state_user_enabled">Activado por el usuario</string>
     <string name="domain_state_user_disabled">Desactivado por el usuario</string>
@@ -89,7 +97,7 @@
 
     <!-- Test link sheet -->
     <string name="test_link_title">Probar enlace</string>
-    <string name="test_link_subtitle">Pega cualquier URL HTTP/HTTPS para ver qué aplicación abrirá Android.</string>
+    <string name="test_link_subtitle">Pega cualquier URL o dominio para ver qué aplicación abrirá Android.</string>
     <string name="test_link_check">Comprobar destino</string>
     <string name="test_link_default_handler">Aplicación predeterminada</string>
     <string name="test_link_no_handler">Ninguna aplicación instalada puede abrir esta URL.</string>
@@ -98,12 +106,13 @@
     <string name="test_link_launch">Abrir enlace</string>
     <string name="test_link_matching_apps">Apps compatibles (%1$d)</string>
     <string name="test_link_browsers">Navegadores web (%1$d)</string>
+    <string name="test_link_other_handlers">Otras apps genéricas de URL (%1$d)</string>
     <string name="test_link_direct_open">Abrir directamente en %1$s</string>
-    <string name="test_link_no_matching_apps">Ninguna app dedicada declara un filtro de intents para esta URL.</string>
+    <string name="test_link_no_matching_apps">Ninguna app dedicada admite abrir esta URL.</string>
     <string name="test_link_diag_links_disabled">«Abrir enlaces compatibles» está desactivado en las apps compatibles, por lo que Android abre un navegador.</string>
     <string name="test_link_diag_domain_not_approved">El host %1$s no está verificado ni habilitado en ninguna app compatible, por lo que Android recurre al navegador.</string>
     <string name="test_link_diag_host_mismatch">Hay apps instaladas que gestionan hosts relacionados, pero no %1$s específicamente.</string>
-    <string name="test_link_diag_competing">Varias apps reclaman %1$s. Desactiva las apps en conflicto o asigna un controlador preferido.</string>
+    <string name="test_link_diag_competing">Varias apps compiten por %1$s, por lo que Android muestra el selector o usa el navegador. Elige una app predeterminada.</string>
     <string name="test_link_diag_browser_override">%1$s está habilitada para %2$s, pero Android sigue abriendo el navegador. Prueba «Forzar aprobación» o revisa el navegador predeterminado y los ajustes de enlaces del sistema.</string>
 
     <!-- Backup import/export -->
@@ -113,8 +122,9 @@
     <string name="import_summary_skipped_invalid">Omitidas (no válidas)</string>
     <string name="import_summary_failed">Con error</string>
 
-    <!-- About sheet -->
+    <!-- About & updates -->
     <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_credit">Creado por Mazen_v500</string>
     <string name="about_check_updates">Buscar actualizaciones</string>
     <string name="about_releases_subtitle">Abrir lanzamientos en GitHub</string>
     <string name="about_github_repo">Repositorio en GitHub</string>
@@ -138,10 +148,11 @@
     <string name="msg_domain_enabled">Se activó %1$s</string>
     <string name="msg_domain_disabled">Se desactivó %1$s</string>
     <string name="msg_all_domains_enabled">Se activaron todos los dominios para %1$s</string>
+    <string name="msg_all_domains_disabled">Se desactivaron todos los dominios para %1$s</string>
     <string name="msg_domains_updated">Se actualizaron %1$d dominio(s) correctamente</string>
     <string name="msg_domains_updated_partial">Se actualizaron %1$d de %2$d dominios (se omitieron %3$d ocupados por otras apps)</string>
     <string name="msg_force_approved_success">Enlaces de la aplicación aprobados correctamente</string>
-    <string name="msg_force_approved_app">Enlaces aprobados a la fuerza para %1$s</string>
+    <string name="msg_force_approved_app">Enlaces aprobados de forma forzada para %1$s</string>
     <string name="msg_conflicts_resolved">Apps en conflicto desactivadas y %1$s aprobada</string>
     <string name="msg_reset_success">Enlaces de la app restablecidos</string>
     <string name="msg_reset_app">Enlaces restablecidos para %1$s</string>
@@ -175,16 +186,16 @@
     <string name="error_shizuku_stopped">Shizuku dejó de ejecutarse; reinícialo desde la app Shizuku</string>
     <string name="error_shizuku_process_create">No se pudo iniciar el proceso de Shizuku</string>
     <string name="error_shizuku_exec_failed">No se pudo ejecutar el comando con Shizuku; asegúrate de que esté activo y autorizado</string>
+    <string name="error_domain_rejected_by_system">Android no aplicó %1$s (otra app puede estar ya verificada para este dominio; tócalo para reasignarlo).</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Creado por Mazen_v500</string>
     <string name="action_compare">Comparar</string>
-    <string name="action_use">Usar</string>
+    <string name="action_use">Predeterminar</string>
     <string name="badge_current">Actual</string>
     <string name="badge_shared_count">Compartido (%1$d)</string>
     <string name="badge_unverified_single">Sin verificar</string>
-    <string name="domain_apps_make_handler">Asignar este dominio a %1$s</string>
-    <string name="domain_apps_sole_handler">%1$s gestiona actualmente este dominio</string>
+    <string name="domain_apps_make_handler">Establecer %1$s como predeterminada</string>
+    <string name="domain_apps_sole_handler">%1$s es la app predeterminada para este dominio</string>
     <string name="domain_apps_subtitle">%1$d app(s) registrada(s) para este dominio</string>
     <string name="domain_apps_wildcard_note">Los dominios comodín no se pueden asignar individualmente.</string>
     <string name="domain_state_links_off">Enlaces desactivados</string>
@@ -199,28 +210,54 @@
     <string name="settings_language_title">Idioma de la app</string>
     <string name="settings_logs_count">%1$d entradas registradas</string>
     <string name="settings_logs_subtitle">Ver comandos del sistema ejecutados</string>
+    <string name="settings_open_shizuku_subtitle">Abrir la aplicación Shizuku</string>
     <string name="settings_requires_shizuku">Conecta Shizuku primero para usar esta opción</string>
     <string name="settings_section_about">Acerca de y actualizaciones</string>
     <string name="settings_section_appearance">Apariencia</string>
     <string name="settings_section_backup">Copia de seguridad y restauración</string>
     <string name="settings_section_diagnostics">Diagnóstico</string>
     <string name="settings_section_language">Idioma</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_shell_logs_toggle_title">Activar registro de comandos</string>
+    <string name="settings_shell_logs_toggle_subtitle">Guardar en memoria los comandos del sistema ejecutados</string>
+    <string name="settings_shizuku_not_installed">No instalada</string>
+    <string name="settings_shizuku_repo_title">Repositorio de Shizuku en GitHub</string>
     <string name="settings_theme_title">Tema</string>
     <string name="settings_title">Ajustes</string>
+    <string name="settings_user_guide_title">Guía de uso</string>
+    <string name="settings_user_guide_subtitle">Volver a ver el recorrido rápido</string>
+    <string name="settings_view_shell_logs">Ver registro de comandos</string>
     <string name="theme_dark">Oscuro</string>
     <string name="theme_light">Claro</string>
     <string name="theme_system">Predeterminado del sistema</string>
 
-    <string name="settings_shell_logs_toggle_title">Activar registro de comandos</string>
-    <string name="settings_shell_logs_toggle_subtitle">Guardar en memoria los comandos del sistema ejecutados</string>
-    <string name="settings_view_shell_logs">Ver registro de comandos</string>
-    <string name="detail_empty_pane_title">Selecciona una aplicación</string>
-    <string name="detail_empty_pane_subtitle">Elige una aplicación de la lista para inspeccionar y gestionar sus enlaces compatibles.</string>
-    <string name="action_search">Buscar</string>
-    <string name="settings_section_shizuku">Shizuku</string>
-    <string name="settings_open_shizuku_subtitle">Abrir la aplicación Shizuku</string>
-    <string name="settings_shizuku_not_installed">No instalada</string>
-    <string name="settings_shizuku_repo_title">Repositorio de Shizuku en GitHub</string>
-    <string name="badge_browser">Navegador</string>
-    <string name="error_domain_rejected_by_system">Android no aplicó %1$s (otra app puede estar ya verificada para este dominio; tócalo para reasignarlo).</string>
+    <!-- Onboarding walkthrough -->
+    <string name="onboarding_header">Guía rápida</string>
+    <string name="onboarding_page_home_title">Barra superior y herramientas</string>
+    <string name="onboarding_page_home_subtitle">Acceso rápido a pruebas, búsqueda y ajustes desde el inicio.</string>
+    <string name="onboarding_item_test_link">Pega cualquier URL o dominio para ver qué app abrirá Android, revisar apps compatibles y diagnosticar por qué cae en el navegador.</string>
+    <string name="onboarding_item_settings">Cambia tema, color dinámico o idioma; exporta o restaura copias JSON; activa el registro Shell; abre Shizuku o repite esta guía.</string>
+    <string name="onboarding_item_search_title">Búsqueda y actualizar al deslizar</string>
+    <string name="onboarding_item_search_body">Busca entre todas las apps por nombre, paquete, dominio o URL pegada. Desliza hacia abajo al inicio para recargar los estados.</string>
+    <string name="onboarding_page_filters_title">Filtros de la pantalla principal</string>
+    <string name="onboarding_page_filters_subtitle">Cambia de vista para centrarte en las apps que requieren atención.</string>
+    <string name="onboarding_filter_my_apps">Apps de terceros instaladas por ti que declaran enlaces web.</string>
+    <string name="onboarding_filter_all">Tanto las apps instaladas como las apps del sistema con enlaces web.</string>
+    <string name="onboarding_filter_unverified">Apps con dominios sin verificar (1024) que Android abre en el navegador por defecto.</string>
+    <string name="onboarding_filter_conflicts">Apps que compiten con otra app instalada por los mismos dominios.</string>
+    <string name="onboarding_page_detail_title">Controles y prioridad de dominios</string>
+    <string name="onboarding_page_detail_subtitle">Los controles inteligentes se adaptan al estado de cada app.</string>
+    <string name="onboarding_detail_master">Interruptor principal para permitir que Android abra los enlaces compatibles en esta app.</string>
+    <string name="onboarding_detail_smart_title">Banner de conflicto y «Forzar aprobación» inteligente</string>
+    <string name="onboarding_detail_smart_body">Resuelve conflictos en un toque o muestra automáticamente «Forzar aprobación» cuando hay dominios sin verificar (1024) o denegados.</string>
+    <string name="onboarding_detail_domains_title">Activar/Desactivar todos y dominios compartidos</string>
+    <string name="onboarding_detail_domains_body">Activa o desactiva todos los dominios desde el encabezado, o toca cualquier dominio / insignia «Compartido» para elegir una app predeterminada en un toque.</string>
+    <string name="onboarding_page_menu_title">Menú de opciones (⋮)</string>
+    <string name="onboarding_page_menu_subtitle">Accesos directos del sistema y acciones manuales.</string>
+    <string name="onboarding_menu_system_title">Abrir app y ajustes del sistema</string>
+    <string name="onboarding_menu_system_body">Inicia la app directamente o abre las pantallas de «Información de la app» y «Abrir de forma predeterminada» en Android.</string>
+    <string name="onboarding_menu_manual_title">Forzar aprobación manual y volver a verificar</string>
+    <string name="onboarding_menu_manual_body">«Forzar aprobación» siempre está disponible aquí incluso cuando el botón inteligente está oculto, junto a «Volver a verificar».</string>
+    <string name="onboarding_menu_reset_title">Restablecer y gesto de arrastre</string>
+    <string name="onboarding_menu_reset_body">«Restablecer» devuelve los enlaces a los valores predeterminados de Android. Consejo: mantén pulsado ⋮ y arrastra hacia abajo para elegir una opción en un solo gesto.</string>
 </resources>

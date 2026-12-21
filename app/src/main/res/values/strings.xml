@@ -12,12 +12,15 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_clear">Clear</string>
     <string name="action_close">Close</string>
+    <string name="action_disable_all">Disable all</string>
     <string name="action_enable_all">Enable all</string>
     <string name="action_export_backup">Export link settings (JSON)</string>
     <string name="action_force_approve">Force approve</string>
+    <string name="action_get_started">Get started</string>
     <string name="action_import_backup">Import link settings (JSON)</string>
     <string name="action_inspect_package">Inspect package: %1$s</string>
     <string name="action_more_options">More options</string>
+    <string name="action_next">Next</string>
     <string name="action_ok">OK</string>
     <string name="action_open_app">Open app</string>
     <string name="action_paste">Paste</string>
@@ -27,9 +30,11 @@
     <string name="action_resolve_conflicts">Disable conflicting &amp; approve this app</string>
     <string name="action_retry">Try again</string>
     <string name="action_reverify">Re-verify</string>
+    <string name="action_search">Search</string>
     <string name="action_show_all_apps">Show all apps</string>
-    <string name="action_system_app_settings">System app settings</string>
-    <string name="action_system_open_by_default">System open-by-default settings</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_system_app_settings">App info</string>
+    <string name="action_system_open_by_default">Open by default settings</string>
     <string name="action_test_link">Test link</string>
     <string name="action_try_link">Open link</string>
 
@@ -49,6 +54,7 @@
 
     <!-- Badges -->
     <string name="badge_active_ratio">Active (%1$d/%2$d)</string>
+    <string name="badge_browser">Browser</string>
     <string name="badge_disabled">Disabled</string>
     <string name="badge_unverified_count">Unverified: %1$d</string>
     <string name="badge_conflict_single">Conflict</string>
@@ -62,6 +68,8 @@
     <string name="detail_conflict_body">The following app(s) currently claim some of the same domains: %1$s. Android only allows one app to handle a given link at a time.</string>
     <string name="detail_supported_domains">Supported domains (%1$d)</string>
     <string name="detail_no_domains">No web domains were reported for this package.</string>
+    <string name="detail_empty_pane_title">Select an app</string>
+    <string name="detail_empty_pane_subtitle">Choose an app from the list to inspect and manage its supported links.</string>
     <string name="reset_confirm_title">Reset app links?</string>
     <string name="reset_confirm_body">This will reset link verification and domain selections for %1$s back to Android defaults.</string>
 
@@ -90,7 +98,7 @@
 
     <!-- Test link sheet -->
     <string name="test_link_title">Test link</string>
-    <string name="test_link_subtitle">Paste any HTTP/HTTPS URL to see which app Android will open.</string>
+    <string name="test_link_subtitle">Paste any URL or domain to see which app Android will open.</string>
     <string name="test_link_check">Check handler</string>
     <string name="test_link_default_handler">Default handler</string>
     <string name="test_link_no_handler">No installed app can handle this URL.</string>
@@ -99,12 +107,13 @@
     <string name="test_link_launch">Launch link</string>
     <string name="test_link_matching_apps">Matching apps (%1$d)</string>
     <string name="test_link_browsers">Web browsers (%1$d)</string>
+    <string name="test_link_other_handlers">Other generic URL handlers (%1$d)</string>
     <string name="test_link_direct_open">Open directly in %1$s</string>
-    <string name="test_link_no_matching_apps">No dedicated app declares an intent filter for this URL.</string>
+    <string name="test_link_no_matching_apps">No dedicated app supports opening this URL.</string>
     <string name="test_link_diag_links_disabled">“Open supported links” is turned off on matching app(s), so Android opens a browser instead.</string>
     <string name="test_link_diag_domain_not_approved">The host %1$s is not verified or enabled on any matching app, so Android falls back to the browser.</string>
     <string name="test_link_diag_host_mismatch">Installed app(s) handle related hosts, but not %1$s specifically.</string>
-    <string name="test_link_diag_competing">Multiple apps claim %1$s. Disable competing apps or assign one preferred handler.</string>
+    <string name="test_link_diag_competing">Multiple apps compete for %1$s, so Android shows a chooser or falls back. Set one app as default.</string>
     <string name="test_link_diag_browser_override">%1$s is enabled for %2$s, yet Android still routes to the browser. Try Force approve or check your default browser or OEM link settings.</string>
 
     <!-- Backup import/export -->
@@ -114,8 +123,9 @@
     <string name="import_summary_skipped_invalid">Skipped (invalid)</string>
     <string name="import_summary_failed">Failed</string>
 
-    <!-- About sheet -->
+    <!-- About & updates -->
     <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_credit">Created by Mazen_v500</string>
     <string name="about_check_updates">Check for updates</string>
     <string name="about_releases_subtitle">Open GitHub Releases</string>
     <string name="about_github_repo">GitHub repository</string>
@@ -139,6 +149,7 @@
     <string name="msg_domain_enabled">Enabled %1$s</string>
     <string name="msg_domain_disabled">Disabled %1$s</string>
     <string name="msg_all_domains_enabled">Enabled all domains for %1$s</string>
+    <string name="msg_all_domains_disabled">Disabled all domains for %1$s</string>
     <string name="msg_domains_updated">Updated %1$d domain(s) successfully</string>
     <string name="msg_domains_updated_partial">Updated %1$d of %2$d domains (skipped %3$d claimed by other apps)</string>
     <string name="msg_force_approved_success">Force approved app links successfully</string>
@@ -176,16 +187,16 @@
     <string name="error_shizuku_stopped">Shizuku stopped running; restart it from the Shizuku app</string>
     <string name="error_shizuku_process_create">Failed to start Shizuku process</string>
     <string name="error_shizuku_exec_failed">Could not execute command via Shizuku; make sure it is running and authorized</string>
+    <string name="error_domain_rejected_by_system">Android did not apply %1$s (another app may already be verified for it — tap the domain to reassign).</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Created by Mazen_v500</string>
     <string name="action_compare">Compare</string>
-    <string name="action_use">Use</string>
+    <string name="action_use">Set default</string>
     <string name="badge_current">Current</string>
     <string name="badge_shared_count">Shared (%1$d)</string>
     <string name="badge_unverified_single">Unverified</string>
-    <string name="domain_apps_make_handler">Make %1$s handle this domain</string>
-    <string name="domain_apps_sole_handler">%1$s currently handles this domain</string>
+    <string name="domain_apps_make_handler">Set %1$s as default for this domain</string>
+    <string name="domain_apps_sole_handler">%1$s is the default handler for this domain</string>
     <string name="domain_apps_subtitle">%1$d app(s) registered for this domain</string>
     <string name="domain_apps_wildcard_note">Wildcard domains cannot be assigned individually.</string>
     <string name="domain_state_links_off">Links off</string>
@@ -200,28 +211,54 @@
     <string name="settings_language_title">App language</string>
     <string name="settings_logs_count">%1$d recorded entries</string>
     <string name="settings_logs_subtitle">View executed system commands</string>
+    <string name="settings_open_shizuku_subtitle">Open the Shizuku companion app</string>
     <string name="settings_requires_shizuku">Connect Shizuku first to use this option</string>
     <string name="settings_section_about">About &amp; updates</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_backup">Backup &amp; restore</string>
     <string name="settings_section_diagnostics">Diagnostics</string>
     <string name="settings_section_language">Language</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_shell_logs_toggle_title">Enable Shell logs</string>
+    <string name="settings_shell_logs_toggle_subtitle">Record executed system commands in memory</string>
+    <string name="settings_shizuku_not_installed">Not installed</string>
+    <string name="settings_shizuku_repo_title">Shizuku GitHub repository</string>
     <string name="settings_theme_title">Theme</string>
     <string name="settings_title">Settings</string>
+    <string name="settings_user_guide_title">User guide</string>
+    <string name="settings_user_guide_subtitle">Replay the quick app walkthrough</string>
+    <string name="settings_view_shell_logs">View Shell logs</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="theme_system">System default</string>
 
-    <string name="settings_shell_logs_toggle_title">Enable Shell logs</string>
-    <string name="settings_shell_logs_toggle_subtitle">Record executed system commands in memory</string>
-    <string name="settings_view_shell_logs">View Shell logs</string>
-    <string name="detail_empty_pane_title">Select an app</string>
-    <string name="detail_empty_pane_subtitle">Choose an app from the list to inspect and manage its supported links.</string>
-    <string name="action_search">Search</string>
-    <string name="settings_section_shizuku">Shizuku</string>
-    <string name="settings_open_shizuku_subtitle">Open the Shizuku companion app</string>
-    <string name="settings_shizuku_not_installed">Not installed</string>
-    <string name="settings_shizuku_repo_title">Shizuku GitHub repository</string>
-    <string name="badge_browser">Browser</string>
-    <string name="error_domain_rejected_by_system">Android did not apply %1$s (another app may already be verified for it — tap the domain to reassign).</string>
+    <!-- Onboarding walkthrough -->
+    <string name="onboarding_header">Quick guide</string>
+    <string name="onboarding_page_home_title">Home bar &amp; quick tools</string>
+    <string name="onboarding_page_home_subtitle">Everything you need from the top bar and search field.</string>
+    <string name="onboarding_item_test_link">Paste any URL or domain to see which app Android opens, inspect matching apps, and diagnose why a link falls back to a browser.</string>
+    <string name="onboarding_item_settings">Change theme, Dynamic color, or language; export or restore JSON backups; enable Shell logs; open Shizuku; or replay this guide anytime.</string>
+    <string name="onboarding_item_search_title">Search &amp; pull to refresh</string>
+    <string name="onboarding_item_search_body">Search across all apps by name, package, domain, or pasted URL. Pull down at the top of the list to refresh system link states.</string>
+    <string name="onboarding_page_filters_title">Home filter chips</string>
+    <string name="onboarding_page_filters_subtitle">Switch views to focus on the apps that need attention.</string>
+    <string name="onboarding_filter_my_apps">User-installed third-party apps that declare web links.</string>
+    <string name="onboarding_filter_all">Both user-installed apps and system apps with web links.</string>
+    <string name="onboarding_filter_unverified">Apps with domains stuck in unverified (1024) state that Android routes to the browser by default.</string>
+    <string name="onboarding_filter_conflicts">Apps competing with another installed app over one or more of the same domains.</string>
+    <string name="onboarding_page_detail_title">App controls &amp; domain priority</string>
+    <string name="onboarding_page_detail_subtitle">Smart controls adapt to each app’s link state.</string>
+    <string name="onboarding_detail_master">Master switch allowing Android to open supported web links directly in this app.</string>
+    <string name="onboarding_detail_smart_title">Conflict banner &amp; smart Force approve</string>
+    <string name="onboarding_detail_smart_body">Resolves competing apps in one tap when conflicts exist, or shows Force approve automatically when unverified (1024) or denied domains need direct approval.</string>
+    <string name="onboarding_detail_domains_title">Enable / Disable all &amp; Shared domains</string>
+    <string name="onboarding_detail_domains_body">Toggle all actionable domains from the list header, or tap any domain row / Shared badge to set one app as the exclusive default in one tap.</string>
+    <string name="onboarding_page_menu_title">App Detail overflow menu (⋮)</string>
+    <string name="onboarding_page_menu_subtitle">Extra system shortcuts and manual overrides.</string>
+    <string name="onboarding_menu_system_title">Open app &amp; system settings</string>
+    <string name="onboarding_menu_system_body">Launch the app directly or jump to Android’s App info and Open by default settings pages.</string>
+    <string name="onboarding_menu_manual_title">Manual Force approve &amp; Re-verify</string>
+    <string name="onboarding_menu_manual_body">Force approve is always available here even when the smart button is hidden, alongside Re-verify to ask Android to re-check domains.</string>
+    <string name="onboarding_menu_reset_title">Reset &amp; drag-to-open scrubbing</string>
+    <string name="onboarding_menu_reset_body">Reset restores an app’s link states to Android defaults. Tip: press and drag down from ⋮ to scrub and pick an item in one smooth motion.</string>
 </resources>

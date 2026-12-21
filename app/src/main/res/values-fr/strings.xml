@@ -11,12 +11,15 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_clear">Effacer</string>
     <string name="action_close">Fermer</string>
+    <string name="action_disable_all">Tout désactiver</string>
     <string name="action_enable_all">Tout activer</string>
     <string name="action_export_backup">Exporter les paramètres de liens (JSON)</string>
     <string name="action_force_approve">Forcer l\'approbation</string>
+    <string name="action_get_started">Commencer</string>
     <string name="action_import_backup">Importer les paramètres de liens (JSON)</string>
     <string name="action_inspect_package">Inspecter le paquet : %1$s</string>
     <string name="action_more_options">Plus d\'options</string>
+    <string name="action_next">Suivant</string>
     <string name="action_ok">OK</string>
     <string name="action_open_app">Ouvrir l\'application</string>
     <string name="action_paste">Coller</string>
@@ -26,9 +29,11 @@
     <string name="action_resolve_conflicts">Désactiver les conflits et approuver cette app</string>
     <string name="action_retry">Réessayer</string>
     <string name="action_reverify">Revérifier</string>
+    <string name="action_search">Rechercher</string>
     <string name="action_show_all_apps">Afficher toutes les apps</string>
-    <string name="action_system_app_settings">Paramètres système de l\'application</string>
-    <string name="action_system_open_by_default">Paramètres d\'ouverture par défaut</string>
+    <string name="action_skip">Ignorer</string>
+    <string name="action_system_app_settings">Infos sur l\'application</string>
+    <string name="action_system_open_by_default">Ouvrir par défaut</string>
     <string name="action_test_link">Tester un lien</string>
     <string name="action_try_link">Ouvrir le lien</string>
 
@@ -48,6 +53,7 @@
 
     <!-- Badges -->
     <string name="badge_active_ratio">Actif (%1$d/%2$d)</string>
+    <string name="badge_browser">Navigateur</string>
     <string name="badge_disabled">Désactivé</string>
     <string name="badge_unverified_count">Non vérifiés : %1$d</string>
     <string name="badge_conflict_single">Conflit</string>
@@ -61,6 +67,8 @@
     <string name="detail_conflict_body">Les applications suivantes revendiquent actuellement certains des mêmes domaines : %1$s. Android n\'autorise qu\'une seule application à ouvrir un même lien.</string>
     <string name="detail_supported_domains">Domaines pris en charge (%1$d)</string>
     <string name="detail_no_domains">Aucun domaine web signalé pour ce paquet.</string>
+    <string name="detail_empty_pane_title">Sélectionner une application</string>
+    <string name="detail_empty_pane_subtitle">Choisissez une application dans la liste pour inspecter et gérer ses liens pris en charge.</string>
     <string name="reset_confirm_title">Réinitialiser les liens de l\'app ?</string>
     <string name="reset_confirm_body">Cela réinitialisera la vérification des liens et les sélections de domaines pour %1$s aux valeurs par défaut d\'Android.</string>
 
@@ -89,8 +97,8 @@
 
     <!-- Test link sheet -->
     <string name="test_link_title">Tester un lien</string>
-    <string name="test_link_subtitle">Collez une URL HTTP/HTTPS pour voir quelle application Android ouvrira.</string>
-    <string name="test_link_check">Vérifier le gestionnaire</string>
+    <string name="test_link_subtitle">Collez une URL ou un domaine pour voir quelle application Android ouvrira.</string>
+    <string name="test_link_check">Vérifier l\'application</string>
     <string name="test_link_default_handler">Application par défaut</string>
     <string name="test_link_no_handler">Aucune application installée ne peut ouvrir cette URL.</string>
     <string name="test_link_system_chooser">Sélecteur Android</string>
@@ -98,12 +106,13 @@
     <string name="test_link_launch">Ouvrir le lien</string>
     <string name="test_link_matching_apps">Apps compatibles (%1$d)</string>
     <string name="test_link_browsers">Navigateurs web (%1$d)</string>
+    <string name="test_link_other_handlers">Autres apps génériques d\'URL (%1$d)</string>
     <string name="test_link_direct_open">Ouvrir directement dans %1$s</string>
-    <string name="test_link_no_matching_apps">Aucune app dédiée ne déclare de filtre d\'intent pour cette URL.</string>
+    <string name="test_link_no_matching_apps">Aucune app dédiée ne prend en charge cette URL.</string>
     <string name="test_link_diag_links_disabled">« Ouvrir les liens pris en charge » est désactivé sur les apps compatibles, Android ouvre donc un navigateur.</string>
     <string name="test_link_diag_domain_not_approved">L\'hôte %1$s n\'est vérifié ni activé sur aucune app compatible, Android bascule donc vers le navigateur.</string>
     <string name="test_link_diag_host_mismatch">Des apps installées gèrent des hôtes associés, mais pas %1$s précisément.</string>
-    <string name="test_link_diag_competing">Plusieurs apps revendiquent %1$s. Désactivez les apps concurrentes ou choisissez une app privilégiée.</string>
+    <string name="test_link_diag_competing">Plusieurs apps se disputent %1$s ; Android affiche donc le sélecteur ou bascule vers le navigateur. Définissez une app par défaut.</string>
     <string name="test_link_diag_browser_override">%1$s est activée pour %2$s, mais Android ouvre toujours le navigateur. Essayez « Forcer l\'approbation » ou vérifiez le navigateur par défaut et les paramètres de liens du système.</string>
 
     <!-- Backup import/export -->
@@ -113,8 +122,9 @@
     <string name="import_summary_skipped_invalid">Ignorées (non valides)</string>
     <string name="import_summary_failed">Échecs</string>
 
-    <!-- About sheet -->
+    <!-- About & updates -->
     <string name="about_version_format">v%1$s (%2$d)</string>
+    <string name="about_credit">Créé par Mazen_v500</string>
     <string name="about_check_updates">Rechercher des mises à jour</string>
     <string name="about_releases_subtitle">Ouvrir les versions GitHub</string>
     <string name="about_github_repo">Dépôt GitHub</string>
@@ -138,6 +148,7 @@
     <string name="msg_domain_enabled">%1$s activé</string>
     <string name="msg_domain_disabled">%1$s désactivé</string>
     <string name="msg_all_domains_enabled">Tous les domaines activés pour %1$s</string>
+    <string name="msg_all_domains_disabled">Tous les domaines désactivés pour %1$s</string>
     <string name="msg_domains_updated">%1$d domaine(s) mis à jour avec succès</string>
     <string name="msg_domains_updated_partial">%1$d domaine(s) sur %2$d mis à jour (%3$d ignorés car détenus par d\'autres apps)</string>
     <string name="msg_force_approved_success">Liens de l\'application approuvés avec succès</string>
@@ -175,16 +186,16 @@
     <string name="error_shizuku_stopped">Shizuku s\'est arrêté ; redémarrez-le depuis l\'application Shizuku</string>
     <string name="error_shizuku_process_create">Impossible de créer le processus Shizuku</string>
     <string name="error_shizuku_exec_failed">Impossible d\'exécuter la commande via Shizuku ; vérifiez qu\'il est actif et autorisé</string>
+    <string name="error_domain_rejected_by_system">Android n\'a pas appliqué %1$s (une autre app est peut-être déjà vérifiée pour ce domaine — appuyez dessus pour le réattribuer).</string>
 
     <!-- Settings & same-domain lookup -->
-    <string name="about_credit">Créé par Mazen_v500</string>
     <string name="action_compare">Comparer</string>
-    <string name="action_use">Utiliser</string>
+    <string name="action_use">Par défaut</string>
     <string name="badge_current">Actuelle</string>
     <string name="badge_shared_count">Partagé (%1$d)</string>
     <string name="badge_unverified_single">Non vérifié</string>
-    <string name="domain_apps_make_handler">Attribuer ce domaine à %1$s</string>
-    <string name="domain_apps_sole_handler">%1$s gère actuellement ce domaine</string>
+    <string name="domain_apps_make_handler">Définir %1$s par défaut pour ce domaine</string>
+    <string name="domain_apps_sole_handler">%1$s est l\'app par défaut pour ce domaine</string>
     <string name="domain_apps_subtitle">%1$d application(s) enregistrée(s) pour ce domaine</string>
     <string name="domain_apps_wildcard_note">Les domaines génériques ne peuvent pas être attribués individuellement.</string>
     <string name="domain_state_links_off">Liens désactivés</string>
@@ -199,28 +210,54 @@
     <string name="settings_language_title">Langue de l\'application</string>
     <string name="settings_logs_count">%1$d entrées enregistrées</string>
     <string name="settings_logs_subtitle">Voir les commandes système exécutées</string>
+    <string name="settings_open_shizuku_subtitle">Ouvrir l\'application Shizuku</string>
     <string name="settings_requires_shizuku">Connectez Shizuku pour utiliser cette option</string>
     <string name="settings_section_about">À propos et mises à jour</string>
     <string name="settings_section_appearance">Apparence</string>
     <string name="settings_section_backup">Sauvegarde et restauration</string>
     <string name="settings_section_diagnostics">Diagnostics</string>
     <string name="settings_section_language">Langue</string>
+    <string name="settings_section_shizuku">Shizuku</string>
+    <string name="settings_shell_logs_toggle_title">Activer le journal des commandes</string>
+    <string name="settings_shell_logs_toggle_subtitle">Enregistrer en mémoire les commandes système exécutées</string>
+    <string name="settings_shizuku_not_installed">Non installée</string>
+    <string name="settings_shizuku_repo_title">Dépôt GitHub de Shizuku</string>
     <string name="settings_theme_title">Thème</string>
     <string name="settings_title">Paramètres</string>
+    <string name="settings_user_guide_title">Guide d\'utilisation</string>
+    <string name="settings_user_guide_subtitle">Revoir la présentation rapide de l\'app</string>
+    <string name="settings_view_shell_logs">Voir le journal des commandes</string>
     <string name="theme_dark">Sombre</string>
     <string name="theme_light">Clair</string>
     <string name="theme_system">Thème du système</string>
 
-    <string name="settings_shell_logs_toggle_title">Activer le journal des commandes</string>
-    <string name="settings_shell_logs_toggle_subtitle">Enregistrer en mémoire les commandes système exécutées</string>
-    <string name="settings_view_shell_logs">Voir le journal des commandes</string>
-    <string name="detail_empty_pane_title">Sélectionner une application</string>
-    <string name="detail_empty_pane_subtitle">Choisissez une application dans la liste pour inspecter et gérer ses liens pris en charge.</string>
-    <string name="action_search">Rechercher</string>
-    <string name="settings_section_shizuku">Shizuku</string>
-    <string name="settings_open_shizuku_subtitle">Ouvrir l\'application Shizuku</string>
-    <string name="settings_shizuku_not_installed">Non installée</string>
-    <string name="settings_shizuku_repo_title">Dépôt GitHub de Shizuku</string>
-    <string name="badge_browser">Navigateur</string>
-    <string name="error_domain_rejected_by_system">Android n\'a pas appliqué %1$s (une autre app est peut-être déjà vérifiée pour ce domaine — appuyez dessus pour le réattribuer).</string>
+    <!-- Onboarding walkthrough -->
+    <string name="onboarding_header">Guide rapide</string>
+    <string name="onboarding_page_home_title">Barre supérieure et outils</string>
+    <string name="onboarding_page_home_subtitle">Accédez rapidement aux tests, à la recherche et aux paramètres.</string>
+    <string name="onboarding_item_test_link">Collez une URL ou un domaine pour voir quelle app Android ouvre, consulter les apps compatibles et comprendre tout renvoi vers le navigateur.</string>
+    <string name="onboarding_item_settings">Modifiez thème, couleurs dynamiques ou langue ; exportez/restaurez en JSON ; activez le journal Shell ; ouvrez Shizuku ou revoyez ce guide.</string>
+    <string name="onboarding_item_search_title">Recherche et actualisation</string>
+    <string name="onboarding_item_search_body">Recherchez dans toutes les apps par nom, paquet, domaine ou URL collée. Tirez vers le bas en haut de la liste pour actualiser.</string>
+    <string name="onboarding_page_filters_title">Filtres de l\'écran d\'accueil</string>
+    <string name="onboarding_page_filters_subtitle">Changez de vue pour repérer rapidement les apps à corriger.</string>
+    <string name="onboarding_filter_my_apps">Applications tierces installées par vous qui déclarent des liens web.</string>
+    <string name="onboarding_filter_all">Toutes les applications utilisateur et système gérant des liens web.</string>
+    <string name="onboarding_filter_unverified">Apps dont les domaines restent non vérifiés (1024) et sont ouverts dans le navigateur par défaut.</string>
+    <string name="onboarding_filter_conflicts">Apps en concurrence avec une autre app installée sur les mêmes domaines.</string>
+    <string name="onboarding_page_detail_title">Contrôles et priorité des domaines</string>
+    <string name="onboarding_page_detail_subtitle">Des boutons intelligents adaptés à l\'état de chaque app.</string>
+    <string name="onboarding_detail_master">Interrupteur principal autorisant Android à ouvrir les liens pris en charge dans cette app.</string>
+    <string name="onboarding_detail_smart_title">Bannière de conflit et « Forcer l\'approbation »</string>
+    <string name="onboarding_detail_smart_body">Résout les conflits en un geste ou affiche automatiquement « Forcer l\'approbation » lorsque des domaines non vérifiés (1024) ou refusés l\'exigent.</string>
+    <string name="onboarding_detail_domains_title">Tout activer/désactiver et domaines partagés</string>
+    <string name="onboarding_detail_domains_body">Basculez tous les domaines depuis l\'en-tête de la liste, ou appuyez sur un domaine / badge « Partagé » pour définir une app par défaut en un toucher.</string>
+    <string name="onboarding_page_menu_title">Menu d\'options (⋮)</string>
+    <string name="onboarding_page_menu_subtitle">Raccourcis système et actions manuelles.</string>
+    <string name="onboarding_menu_system_title">Ouvrir l\'app et paramètres système</string>
+    <string name="onboarding_menu_system_body">Lancez l\'application directement ou ouvrez ses pages système « Infos sur l\'application » et « Ouvrir par défaut ».</string>
+    <string name="onboarding_menu_manual_title">Approbation manuelle et revérification</string>
+    <string name="onboarding_menu_manual_body">« Forcer l\'approbation » reste toujours accessible ici même quand le bouton intelligent est masqué, aux côtés de « Revérifier ».</string>
+    <string name="onboarding_menu_reset_title">Réinitialisation et geste de glissement</string>
+    <string name="onboarding_menu_reset_body">« Réinitialiser » rétablit les paramètres Android par défaut. Astuce : maintenez ⋮ et glissez vers le bas pour choisir une action d\'un seul geste.</string>
 </resources>

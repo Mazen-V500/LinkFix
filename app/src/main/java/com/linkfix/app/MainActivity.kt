@@ -86,6 +86,7 @@ import com.linkfix.app.ui.components.CrashReportDialog
 import com.linkfix.app.ui.components.DomainAppsSheet
 import com.linkfix.app.ui.components.ImportSummaryDialog
 import com.linkfix.app.ui.components.LinkFixBrandMark
+import com.linkfix.app.ui.components.OnboardingWalkthroughDialog
 import com.linkfix.app.ui.components.ShellLogsDialog
 import com.linkfix.app.ui.components.TestLinkBottomSheet
 import com.linkfix.app.ui.components.copyToClipboard
@@ -317,6 +318,12 @@ private fun LinkFixApp(
             )
         }
 
+        if (state.showOnboarding && state.lastCrashTrace == null) {
+            OnboardingWalkthroughDialog(
+                onFinish = viewModel::completeOnboarding
+            )
+        }
+
         AnimatedContent(
             targetState = route,
             transitionSpec = {
@@ -453,6 +460,7 @@ private fun LinkFixApp(
                                                 app = selected,
                                                 conflicts = state.conflictsByPackage[selected.packageName].orEmpty(),
                                                 claimsByDomain = state.claimsByDomain,
+                                                hasDomainToggleRejection = selected.packageName in state.rejectedTogglePackages,
                                                 isBusy = state.isActionRunning,
                                                 snackbarHostState = snackbarHostState,
                                                 onBack = viewModel::closeAppDetail,
@@ -464,6 +472,7 @@ private fun LinkFixApp(
                                                 },
                                                 onInspectDomain = viewModel::openDomainSheet,
                                                 onEnableAll = { viewModel.enableAllDomains(selected) },
+                                                onDisableAll = { viewModel.disableAllDomains(selected) },
                                                 onForceApprove = { viewModel.forceApprove(selected) },
                                                 onResolveConflicts = {
                                                     viewModel.resolveConflictsAndApprove(selected)
@@ -503,6 +512,7 @@ private fun LinkFixApp(
                                 app = selected,
                                 conflicts = state.conflictsByPackage[selected.packageName].orEmpty(),
                                 claimsByDomain = state.claimsByDomain,
+                                hasDomainToggleRejection = selected.packageName in state.rejectedTogglePackages,
                                 isBusy = state.isActionRunning,
                                 snackbarHostState = snackbarHostState,
                                 onBack = viewModel::closeAppDetail,
@@ -512,6 +522,7 @@ private fun LinkFixApp(
                                 },
                                 onInspectDomain = viewModel::openDomainSheet,
                                 onEnableAll = { viewModel.enableAllDomains(selected) },
+                                onDisableAll = { viewModel.disableAllDomains(selected) },
                                 onForceApprove = { viewModel.forceApprove(selected) },
                                 onResolveConflicts = { viewModel.resolveConflictsAndApprove(selected) },
                                 onReVerify = { viewModel.reVerifyLinks(selected) },
@@ -559,6 +570,7 @@ private fun LinkFixApp(
                             }
                         },
                         onOpenLogs = { viewModel.setShowLogsDialog(true) },
+                        onOpenGuide = viewModel::openOnboarding,
                         onShowMessage = viewModel::showMessage,
                         widthClass = layout.widthClass,
                         isCompactHeight = layout.isCompactHeight

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.automirrored.rounded.Launch
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ColorLens
@@ -125,6 +126,7 @@ fun SettingsScreen(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onOpenLogs: () -> Unit,
+    onOpenGuide: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
     widthClass: WindowWidthClass = WindowWidthClass.COMPACT,
@@ -463,6 +465,13 @@ fun SettingsScreen(
                         }
                     }
                     SettingsDivider(startPadding = 16.dp)
+                    SettingsActionRow(
+                        icon = Icons.AutoMirrored.Rounded.MenuBook,
+                        title = stringResource(R.string.settings_user_guide_title),
+                        subtitle = stringResource(R.string.settings_user_guide_subtitle),
+                        onClick = onOpenGuide
+                    )
+                    SettingsDivider()
                     SettingsActionRow(
                         icon = Icons.Rounded.NewReleases,
                         title = stringResource(R.string.about_check_updates),

@@ -60,7 +60,9 @@ data class LinkFixUiState(
     val selectedFilter: AppFilter = AppFilter.USER_APPS,
     val selectedPackageName: String? = null,
     val showSettings: Boolean = false,
+    val showOnboarding: Boolean = false,
     val inspectedDomain: String? = null,
+    val rejectedTogglePackages: Set<String> = emptySet(),
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isActionRunning: Boolean = false,
@@ -198,6 +200,20 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
 
     fun closeSettings() {
         internalState.update { it.copy(showSettings = false) }
+    }
+
+    fun openOnboarding() {
+        internalState.update { it.copy(showOnboarding = true) }
+    }
+
+    fun completeOnboarding() {
+        preferences.setOnboardingCompleted(true)
+        internalState.update {
+            it.copy(
+                showOnboarding = false,
+                preferences = it.preferences.copy(hasCompletedOnboarding = true)
+            )
+        }
     }
 
     fun openDomainSheet(domain: String) {
@@ -381,11 +397,16 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                     val conflicts = AppLinksParser.computeConflicts(bundle.apps)
                     val claims = AppLinksParser.indexDomainClaims(bundle.apps)
                     internalState.update {
+                        val shouldAutoShowOnboarding = !it.preferences.hasCompletedOnboarding &&
+                            !it.showSettings &&
+                            it.lastCrashTrace == null &&
+                            it.selectedPackageName == null
                         it.copy(
                             apps = bundle.apps,
                             installedUserApps = bundle.installedUserApps,
                             conflictsByPackage = conflicts,
                             claimsByDomain = claims,
+                            showOnboarding = it.showOnboarding || shouldAutoShowOnboarding,
                             isLoading = false,
                             isRefreshing = false,
                             isActionRunning = false
@@ -529,8 +550,28 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         } else {
             str(R.string.msg_domain_disabled, domain)
         }
-        runAction(packagesToReload = listOf(app.packageName), fallbackSuccess = fallback) {
-            repository.setSingleDomainState(app.packageName, domain, enabled)
+        val competingMap = if (enabled) {
+            AppLinksParser.findCompetingPackagesByDomain(
+                targetPackage = app.packageName,
+                targetDomains = listOf(domain),
+                allApps = internalState.value.apps
+            )
+        } else {
+            emptyMap()
+        }
+        val competingPkgs = competingMap.keys.toList()
+        runAction(
+            packagesToReload = listOf(app.packageName) + competingPkgs,
+            fallbackSuccess = fallback,
+            markRejectedOnFailurePackage = if (enabled) app.packageName else null,
+            clearRejectedOnSuccessPackage = if (enabled) app.packageName else null
+        ) {
+            repository.setSingleDomainState(
+                packageName = app.packageName,
+                domain = domain,
+                enabled = enabled,
+                competingPackages = competingPkgs
+            )
         }
     }
 
@@ -540,64 +581,109 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
         domain: String,
         competingPackages: List<String>
     ) {
+        val inferredCompeting = AppLinksParser.findCompetingPackagesByDomain(
+            targetPackage = targetPackage,
+            targetDomains = listOf(domain),
+            allApps = internalState.value.apps
+        ).keys
+        val allCompeting = (competingPackages + inferredCompeting).distinct().filter { it != targetPackage }
         runAction(
-            packagesToReload = listOf(targetPackage) + competingPackages,
-            fallbackSuccess = str(R.string.msg_domain_assigned, domain, targetLabel)
+            packagesToReload = listOf(targetPackage) + allCompeting,
+            fallbackSuccess = str(R.string.msg_domain_assigned, domain, targetLabel),
+            clearRejectedOnSuccessPackage = targetPackage
         ) {
             repository.assignDomainToApp(
                 targetPackage = targetPackage,
                 targetLabel = targetLabel,
                 domain = domain,
-                competingPackages = competingPackages
+                competingPackages = allCompeting
             )
         }
     }
 
     fun enableAllDomains(app: AppLinkInfo) {
+        val selectableDomains = app.actionableDomains.map { it.domain }
+        val competingMap = AppLinksParser.findCompetingPackagesByDomain(
+            targetPackage = app.packageName,
+            targetDomains = selectableDomains,
+            allApps = internalState.value.apps
+        )
         runAction(
-            packagesToReload = listOf(app.packageName),
-            fallbackSuccess = str(R.string.msg_all_domains_enabled, app.appLabel)
+            packagesToReload = listOf(app.packageName) + competingMap.keys,
+            fallbackSuccess = str(R.string.msg_all_domains_enabled, app.appLabel),
+            markRejectedOnFailurePackage = app.packageName,
+            clearRejectedOnSuccessPackage = app.packageName
         ) {
             val allowRes = repository.setLinkHandlingAllowed(app.packageName, true)
             if (allowRes.isFailure) {
                 allowRes
+            } else if (selectableDomains.isEmpty()) {
+                Result.success("")
             } else {
-                val selectableDomains = app.domains
-                    .filter { !it.isImmutableVerified && !it.isForceApproved && !it.domain.startsWith("*") }
-                    .map { it.domain }
-                if (selectableDomains.isEmpty()) {
-                    Result.success("")
-                } else {
-                    repository.setDomainsUserSelection(
-                        app.packageName,
-                        selectableDomains,
-                        true
-                    )
-                }
+                repository.setDomainsUserSelection(
+                    packageName = app.packageName,
+                    domains = selectableDomains,
+                    enabled = true,
+                    competingDomainsByPackage = competingMap
+                )
             }
         }
     }
 
-    fun forceApprove(app: AppLinkInfo) {
+    fun disableAllDomains(app: AppLinkInfo) {
         runAction(
             packagesToReload = listOf(app.packageName),
-            fallbackSuccess = str(R.string.msg_force_approved_app, app.appLabel)
+            fallbackSuccess = str(R.string.msg_all_domains_disabled, app.appLabel)
         ) {
-            repository.forceApproveApp(app.packageName, app.domains.map { it.domain })
+            repository.disableDomainsForApp(
+                packageName = app.packageName,
+                appLabel = app.appLabel,
+                domains = app.domains
+            )
+        }
+    }
+
+    fun forceApprove(app: AppLinkInfo) {
+        val allDomains = app.domains.map { it.domain }
+        val competingMap = AppLinksParser.findCompetingPackagesByDomain(
+            targetPackage = app.packageName,
+            targetDomains = allDomains,
+            allApps = internalState.value.apps
+        )
+        runAction(
+            packagesToReload = listOf(app.packageName) + competingMap.keys,
+            fallbackSuccess = str(R.string.msg_force_approved_app, app.appLabel),
+            clearRejectedOnSuccessPackage = app.packageName
+        ) {
+            repository.forceApproveApp(
+                packageName = app.packageName,
+                domains = allDomains,
+                competingDomainsByPackage = competingMap
+            )
         }
     }
 
     fun resolveConflictsAndApprove(app: AppLinkInfo) {
         val conflicts = internalState.value.conflictsByPackage[app.packageName].orEmpty()
-        val competingPkgs = conflicts.map { it.competingPackage }.distinct()
+        val allDomains = app.domains.map { it.domain }
+        val competingMap = AppLinksParser.findCompetingPackagesByDomain(
+            targetPackage = app.packageName,
+            targetDomains = allDomains,
+            allApps = internalState.value.apps
+        )
+        val competingPkgs = (conflicts.map { it.competingPackage } + competingMap.keys)
+            .distinct()
+            .filter { it != app.packageName }
         runAction(
             packagesToReload = listOf(app.packageName) + competingPkgs,
-            fallbackSuccess = str(R.string.msg_conflicts_resolved, app.appLabel)
+            fallbackSuccess = str(R.string.msg_conflicts_resolved, app.appLabel),
+            clearRejectedOnSuccessPackage = app.packageName
         ) {
             repository.resolveConflictsAndApprove(
                 targetPackage = app.packageName,
-                targetDomains = app.domains.map { it.domain },
-                conflictingPackages = competingPkgs
+                targetDomains = allDomains,
+                conflictingPackages = competingPkgs,
+                competingDomainsByPackage = competingMap
             )
         }
     }
@@ -605,7 +691,8 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     fun resetLinks(app: AppLinkInfo) {
         runAction(
             packagesToReload = listOf(app.packageName),
-            fallbackSuccess = str(R.string.msg_reset_app, app.appLabel)
+            fallbackSuccess = str(R.string.msg_reset_app, app.appLabel),
+            clearRejectedOnSuccessPackage = app.packageName
         ) {
             repository.resetAppLinks(app.packageName)
         }
@@ -623,6 +710,8 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
     private fun runAction(
         packagesToReload: List<String>,
         fallbackSuccess: String,
+        markRejectedOnFailurePackage: String? = null,
+        clearRejectedOnSuccessPackage: String? = null,
         block: suspend () -> Result<String>
     ) {
         viewModelScope.launch(safeHandler) {
@@ -657,18 +746,30 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
                         }
                         val conflicts = AppLinksParser.computeConflicts(updatedApps)
                         val claims = AppLinksParser.indexDomainClaims(updatedApps)
+                        val updatedRejected = if (clearRejectedOnSuccessPackage != null) {
+                            state.rejectedTogglePackages - clearRejectedOnSuccessPackage
+                        } else {
+                            state.rejectedTogglePackages
+                        }
                         state.copy(
                             apps = updatedApps,
                             conflictsByPackage = conflicts,
                             claimsByDomain = claims,
+                            rejectedTogglePackages = updatedRejected,
                             isActionRunning = false,
                             snackbarMessage = msg
                         )
                     }
                 }
                 .onFailure { err ->
-                    internalState.update {
-                        it.copy(
+                    internalState.update { state ->
+                        val updatedRejected = if (markRejectedOnFailurePackage != null) {
+                            state.rejectedTogglePackages + markRejectedOnFailurePackage
+                        } else {
+                            state.rejectedTogglePackages
+                        }
+                        state.copy(
+                            rejectedTogglePackages = updatedRejected,
                             isActionRunning = false,
                             snackbarMessage = str(
                                 R.string.error_action_failed,

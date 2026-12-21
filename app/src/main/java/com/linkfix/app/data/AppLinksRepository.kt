@@ -24,6 +24,7 @@ import com.linkfix.app.model.AppLinkInfo
 import com.linkfix.app.model.BackupImportSummary
 import com.linkfix.app.model.DomainEntry
 import com.linkfix.app.model.InstalledUserApp
+import com.linkfix.app.model.LinkHandlerCategory
 import com.linkfix.app.model.LinkTestResult
 import com.linkfix.app.model.ResolvedLinkHandler
 import com.linkfix.app.security.InputValidator
@@ -51,10 +52,6 @@ class AppLinksRepository(
     companion object {
         private const val DIRECT_INSPECT_CONCURRENCY = 4
         private const val MAX_FALLBACK_PROBE_COUNT = 80
-        private val SYSTEM_RESOLVER_PACKAGES = setOf(
-            "android",
-            "com.android.intentresolver"
-        )
     }
 
     private val currentUserId: String = (Process.myUid() / 100_000)
@@ -391,6 +388,105 @@ class AppLinksRepository(
         return verifyRes.getOrNull()?.isMutationSuccess == true
     }
 
+    /**
+     * Clears any `denied` (`3`) verification states on [pkg] for [concreteDomains] back to
+     * `0` (`STATE_NO_RESPONSE`) so Android does not silently reject subsequent enable/approve calls.
+     */
+    private suspend fun clearDeniedDomainsIfNeeded(pkg: String, concreteDomains: List<String>) {
+        if (concreteDomains.isEmpty()) return
+        val currentInfo = inspectPackageLinksInternal(
+            packageName = pkg,
+            thirdPartyPackages = cachedThirdPartyPackages,
+            allowDumpsysFallback = false,
+            recordLog = false
+        ).getOrNull() ?: return
+
+        val deniedLower = currentInfo.domains
+            .filter { it.isDenied }
+            .mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
+        if (deniedLower.isEmpty()) return
+
+        for (domain in concreteDomains) {
+            coroutineContext.ensureActive()
+            if (domain.lowercase(Locale.ROOT) in deniedLower) {
+                shizuku.runCommand(
+                    arrayOf("pm", "set-app-links", "--package", pkg, "0", domain),
+                    recordLog = false
+                )
+            }
+        }
+    }
+
+    /**
+     * Demotes competing packages holding `verified` / `approved` / user-enabled claims on
+     * contested domains — even when the competing package currently has
+     * `linkHandlingAllowed == false`.
+     *
+     * Strategy:
+     * 1. Reset each contested domain to `0` (`STATE_NO_RESPONSE`) + `user-selection false`
+     *    so priority transfers cleanly without locking the competing app out of future toggles.
+     * 2. Re-read `pm get-app-links` once per competing package.
+     * 3. Escalate ONLY domains that Android refused to clear via `0` (e.g. immutable verified
+     *    official apps) to `3` (`STATE_DENIED`).
+     */
+    private suspend fun demoteCompetingDomains(
+        targetPackage: String,
+        competingDomainsByPackage: Map<String, List<String>>
+    ) {
+        if (competingDomainsByPackage.isEmpty()) return
+
+        for ((rawPkg, rawDomains) in competingDomainsByPackage) {
+            val competingPkg = checkPackage(rawPkg).getOrNull() ?: continue
+            if (competingPkg == targetPackage) continue
+
+            val validDomains = rawDomains
+                .map { it.trim() }
+                .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
+                .distinctBy { it.lowercase(Locale.ROOT) }
+            if (validDomains.isEmpty()) continue
+
+            for (domain in validDomains) {
+                coroutineContext.ensureActive()
+                shizuku.runCommand(
+                    arrayOf("pm", "set-app-links", "--package", competingPkg, "0", domain)
+                )
+                shizuku.runCommand(
+                    arrayOf(
+                        "pm",
+                        "set-app-links-user-selection",
+                        "--user",
+                        currentUserId,
+                        "--package",
+                        competingPkg,
+                        "false",
+                        domain
+                    )
+                )
+            }
+
+            // Re-verify post-command state and escalate ONLY domains that remained verified/approved.
+            val after = inspectPackageLinksInternal(
+                packageName = competingPkg,
+                thirdPartyPackages = cachedThirdPartyPackages,
+                allowDumpsysFallback = false,
+                recordLog = false
+            ).getOrNull() ?: continue
+
+            val stillClaimedLower = after.domains
+                .filter { it.hasGlobalVerificationClaim || (after.linkHandlingAllowed && it.isUserEnabled) }
+                .mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
+
+            for (domain in validDomains) {
+                coroutineContext.ensureActive()
+                if (domain.lowercase(Locale.ROOT) in stillClaimedLower) {
+                    shizuku.runCommand(
+                        arrayOf("pm", "set-app-links", "--package", competingPkg, "3", domain)
+                    )
+                }
+            }
+        }
+    }
+
     suspend fun setLinkHandlingAllowed(packageName: String, allowed: Boolean): Result<String> {
         val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
         val res = shizuku.runCommand(
@@ -419,14 +515,15 @@ class AppLinksRepository(
     }
 
     /**
-     * Enables or disables a single concrete domain and verifies the resulting system state
-     * via `pm get-app-links` so silent AOSP `set-app-links-user-selection` no-ops are caught
-     * and escalated to `pm set-app-links` (`approved` / `verified`) when needed.
+     * Enables or disables a single concrete domain. When enabling, automatically demotes
+     * competing apps claiming that domain (including apps with `linkHandlingAllowed == false`),
+     * clears any `denied` (`3`) state, and verifies the resulting system state via `pm get-app-links`.
      */
     suspend fun setSingleDomainState(
         packageName: String,
         domain: String,
-        enabled: Boolean
+        enabled: Boolean,
+        competingPackages: List<String> = emptyList()
     ): Result<String> {
         val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
         val cleanDomain = domain.trim()
@@ -437,25 +534,19 @@ class AppLinksRepository(
         }
 
         if (enabled) {
+            if (competingPackages.isNotEmpty()) {
+                demoteCompetingDomains(
+                    targetPackage = pkg,
+                    competingDomainsByPackage = competingPackages.distinct().associateWith {
+                        listOf(cleanDomain)
+                    }
+                )
+            }
+
             val allowRes = setLinkHandlingAllowed(pkg, true)
             if (allowRes.isFailure) return allowRes
 
-            // Clear any prior `denied` (3) state so user-selection is not blocked.
-            val currentInfo = inspectPackageLinksInternal(
-                packageName = pkg,
-                thirdPartyPackages = cachedThirdPartyPackages,
-                allowDumpsysFallback = false,
-                recordLog = false
-            ).getOrNull()
-            val existingState = currentInfo?.domains
-                ?.firstOrNull { it.domain.equals(cleanDomain, ignoreCase = true) }
-                ?.verificationState
-            if (existingState == "denied") {
-                shizuku.runCommand(
-                    arrayOf("pm", "set-app-links", "--package", pkg, "0", cleanDomain),
-                    recordLog = false
-                )
-            }
+            clearDeniedDomainsIfNeeded(pkg, listOf(cleanDomain))
 
             val selRes = shizuku.runCommand(
                 arrayOf(
@@ -534,16 +625,22 @@ class AppLinksRepository(
     suspend fun setDomainsUserSelection(
         packageName: String,
         domains: List<String>,
-        enabled: Boolean
+        enabled: Boolean,
+        competingDomainsByPackage: Map<String, List<String>> = emptyMap()
     ): Result<String> {
         val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
         val validDomains = domains
             .map { it.trim() }
             .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
-            .distinct()
+            .distinctBy { it.lowercase(Locale.ROOT) }
 
         if (validDomains.isEmpty()) {
             return Result.success("")
+        }
+
+        if (enabled) {
+            demoteCompetingDomains(pkg, competingDomainsByPackage)
+            clearDeniedDomainsIfNeeded(pkg, validDomains)
         }
 
         var okCount = 0
@@ -583,7 +680,7 @@ class AppLinksRepository(
 
         if (enabled && okCount > 0) {
             // Re-verify actual applied domains against `pm get-app-links` so silent
-            // AOSP no-ops (claimed by another verified app) are reported honestly.
+            // AOSP no-ops are escalated to `set-app-links` or reported honestly.
             val after = inspectPackageLinksInternal(
                 packageName = pkg,
                 thirdPartyPackages = cachedThirdPartyPackages,
@@ -594,27 +691,57 @@ class AppLinksRepository(
                 val activeSet = after.domains
                     .filter { it.isEffectivelyActive }
                     .mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
-                val appliedCount = validDomains.count { it.lowercase(Locale.ROOT) in activeSet }
-                val skippedCount = validDomains.size - appliedCount
-                return when {
-                    appliedCount == 0 -> Result.failure(
-                        RuntimeException(
-                            str(
-                                R.string.error_domain_rejected_by_system,
-                                validDomains.first()
+                val unapplied = validDomains.filter { it.lowercase(Locale.ROOT) !in activeSet }
+                if (unapplied.isNotEmpty()) {
+                    for (domain in unapplied) {
+                        coroutineContext.ensureActive()
+                        approveDomainWithStateFallback(pkg, domain)
+                        shizuku.runCommand(
+                            arrayOf(
+                                "pm",
+                                "set-app-links-user-selection",
+                                "--user",
+                                currentUserId,
+                                "--package",
+                                pkg,
+                                "true",
+                                domain
+                            ),
+                            recordLog = false
+                        )
+                    }
+                    val finalAfter = inspectPackageLinksInternal(
+                        packageName = pkg,
+                        thirdPartyPackages = cachedThirdPartyPackages,
+                        allowDumpsysFallback = false,
+                        recordLog = false
+                    ).getOrNull()
+                    if (finalAfter != null) {
+                        val finalActive = finalAfter.domains
+                            .filter { it.isEffectivelyActive }
+                            .mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
+                        val appliedCount = validDomains.count { it.lowercase(Locale.ROOT) in finalActive }
+                        val skippedCount = validDomains.size - appliedCount
+                        return when {
+                            appliedCount == 0 -> Result.failure(
+                                RuntimeException(
+                                    str(R.string.error_domain_rejected_by_system, validDomains.first())
+                                )
                             )
-                        )
-                    )
-                    skippedCount > 0 -> Result.success(
-                        str(
-                            R.string.msg_domains_updated_partial,
-                            appliedCount,
-                            validDomains.size,
-                            skippedCount
-                        )
-                    )
-                    else -> Result.success(str(R.string.msg_domains_updated, appliedCount))
+                            skippedCount > 0 -> Result.success(
+                                str(
+                                    R.string.msg_domains_updated_partial,
+                                    appliedCount,
+                                    validDomains.size,
+                                    skippedCount
+                                )
+                            )
+                            else -> Result.success(str(R.string.msg_domains_updated, appliedCount))
+                        }
+                    }
                 }
+                val appliedCount = validDomains.size - unapplied.size
+                return Result.success(str(R.string.msg_domains_updated, appliedCount))
             }
         }
 
@@ -642,8 +769,89 @@ class AppLinksRepository(
         }
     }
 
-    suspend fun forceApproveApp(packageName: String, domains: List<String>): Result<String> {
+    /**
+     * Disables all actionable domains for [packageName]. Because `set-app-links-user-selection false`
+     * alone does NOT turn off domains previously approved via `Force approve` (`STATE_APPROVED`),
+     * this resets force-approved domains back to `0` (`STATE_NO_RESPONSE`) AND disables all
+     * user selections without touching immutable system-verified (`verified`) domains.
+     */
+    suspend fun disableDomainsForApp(
+        packageName: String,
+        appLabel: String,
+        domains: List<DomainEntry>
+    ): Result<String> {
         val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
+        val actionable = domains.filter { it.isActionableToggle }
+        val hasWildcardApproved = domains.any { it.domain.startsWith("*") && it.isForceApproved }
+        val hasImmutableVerified = domains.any { it.isImmutableVerified }
+
+        if (hasWildcardApproved && !hasImmutableVerified) {
+            shizuku.runCommand(
+                arrayOf("pm", "set-app-links", "--package", pkg, "0", "all")
+            )
+        }
+
+        val concreteDomains = actionable
+            .map { it.domain.trim() }
+            .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+
+        var okCount = 0
+        val failedList = mutableListOf<String>()
+
+        for (domain in concreteDomains) {
+            coroutineContext.ensureActive()
+            val resetRes = shizuku.runCommand(
+                arrayOf("pm", "set-app-links", "--package", pkg, "0", domain)
+            )
+            val selRes = shizuku.runCommand(
+                arrayOf(
+                    "pm",
+                    "set-app-links-user-selection",
+                    "--user",
+                    currentUserId,
+                    "--package",
+                    pkg,
+                    "false",
+                    domain
+                )
+            )
+            val resetOk = resetRes.getOrNull()?.isMutationSuccess == true
+            val selOk = selRes.getOrNull()?.isMutationSuccess == true
+            if (resetOk || selOk) {
+                okCount++
+            } else {
+                val err = selRes.exceptionOrNull()?.message
+                    ?: selRes.getOrNull()?.combinedOutput
+                    ?: resetRes.getOrNull()?.combinedOutput
+                    ?: "failed"
+                failedList.add("$domain: $err")
+            }
+        }
+
+        return if (okCount > 0 || (hasWildcardApproved && !hasImmutableVerified)) {
+            Result.success(str(R.string.msg_all_domains_disabled, appLabel))
+        } else if (concreteDomains.isEmpty()) {
+            Result.success(str(R.string.msg_all_domains_disabled, appLabel))
+        } else {
+            Result.failure(
+                RuntimeException(
+                    str(R.string.error_no_domains_updated, failedList.take(2).joinToString(" | "))
+                )
+            )
+        }
+    }
+
+    suspend fun forceApproveApp(
+        packageName: String,
+        domains: List<String>,
+        competingDomainsByPackage: Map<String, List<String>> = emptyMap()
+    ): Result<String> {
+        val pkg = checkPackage(packageName).getOrElse { return Result.failure(it) }
+
+        // Automatically demote competing apps holding verified/approved/enabled claims on
+        // these domains first (including apps with linkHandlingAllowed == false).
+        demoteCompetingDomains(pkg, competingDomainsByPackage)
 
         val allowRes = shizuku.runCommand(
             arrayOf(
@@ -666,6 +874,13 @@ class AppLinksRepository(
                 )
             )
         }
+
+        val concreteDomains = domains
+            .map { it.trim() }
+            .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+
+        clearDeniedDomainsIfNeeded(pkg, concreteDomains)
 
         // First try state `2` (STATE_APPROVED) for all autoVerify domains.
         var bulkApproved = shizuku.runCommand(
@@ -690,11 +905,6 @@ class AppLinksRepository(
 
         // Also explicitly approve/user-select non-wildcard domains (important for companion
         // non-autoVerify web hosts that `pm set-app-links ... all` does not cover).
-        val concreteDomains = domains
-            .map { it.trim() }
-            .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
-            .distinct()
-
         if (concreteDomains.isNotEmpty()) {
             val midInfo = inspectPackageLinksInternal(
                 packageName = pkg,
@@ -759,46 +969,55 @@ class AppLinksRepository(
     suspend fun resolveConflictsAndApprove(
         targetPackage: String,
         targetDomains: List<String>,
-        conflictingPackages: List<String>
+        conflictingPackages: List<String>,
+        competingDomainsByPackage: Map<String, List<String>> = emptyMap()
     ): Result<String> {
         val target = checkPackage(targetPackage).getOrElse { return Result.failure(it) }
         val concreteTargetDomains = targetDomains
             .map { it.trim() }
             .filter { InputValidator.isValidDomain(it, allowWildcard = false) }
-            .distinct()
+            .distinctBy { it.lowercase(Locale.ROOT) }
 
+        val demotionMap = linkedMapOf<String, List<String>>()
+        for ((pkg, doms) in competingDomainsByPackage) {
+            if (pkg != target && doms.isNotEmpty()) {
+                demotionMap[pkg] = doms
+            }
+        }
         for (rawConflict in conflictingPackages.distinct()) {
             val conflictPkg = checkPackage(rawConflict).getOrNull() ?: continue
             if (conflictPkg == target) continue
+            if (conflictPkg !in demotionMap && concreteTargetDomains.isNotEmpty()) {
+                demotionMap[conflictPkg] = concreteTargetDomains
+            }
+        }
 
-            shizuku.runCommand(
-                arrayOf(
-                    "pm",
-                    "set-app-links-allowed",
-                    "--user",
-                    currentUserId,
-                    "--package",
-                    conflictPkg,
-                    "false"
-                )
-            )
-            shizuku.runCommand(
-                arrayOf("pm", "set-app-links", "--package", conflictPkg, "0", "all")
-            )
-            for (domain in concreteTargetDomains) {
-                coroutineContext.ensureActive()
+        demoteCompetingDomains(target, demotionMap)
+
+        // If any conflicting package still holds a wildcard or sticky active overlap on
+        // target domains after per-domain demotion, turn off its link handling as a fallback.
+        val targetDomainLowerSet = targetDomains.mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
+        for (conflictPkg in demotionMap.keys) {
+            val after = inspectPackageLinksInternal(
+                packageName = conflictPkg,
+                thirdPartyPackages = cachedThirdPartyPackages,
+                allowDumpsysFallback = false,
+                recordLog = false
+            ).getOrNull() ?: continue
+            val stillOverlaps = after.domains.any {
+                it.isEffectivelyActive && it.domain.lowercase(Locale.ROOT) in targetDomainLowerSet
+            }
+            if (stillOverlaps) {
                 shizuku.runCommand(
                     arrayOf(
                         "pm",
-                        "set-app-links-user-selection",
+                        "set-app-links-allowed",
                         "--user",
                         currentUserId,
                         "--package",
                         conflictPkg,
-                        "false",
-                        domain
-                    ),
-                    recordLog = false
+                        "false"
+                    )
                 )
             }
         }
@@ -807,9 +1026,10 @@ class AppLinksRepository(
     }
 
     /**
-     * Surgically clears a single non-wildcard domain from competing active apps
-     * (escalating to `STATE_DENIED` if a verified system app refuses to yield via state `0`)
-     * and enables/approves it for [targetPackage].
+     * Exclusive 1-tap domain priority switch: demotes every competing app claiming [domain]
+     * (via `0` + `user-selection false`, escalating to `3` only if Android kept the competing
+     * domain verified/approved), clears any `denied` state on [targetPackage], enables and
+     * approves [domain] on [targetPackage], and verifies the final on-device state.
      */
     suspend fun assignDomainToApp(
         targetPackage: String,
@@ -825,37 +1045,17 @@ class AppLinksRepository(
             )
         }
 
-        for (rawConflict in competingPackages.distinct()) {
-            val conflictPkg = checkPackage(rawConflict).getOrNull() ?: continue
-            if (conflictPkg == target) continue
-
-            shizuku.runCommand(
-                arrayOf("pm", "set-app-links", "--package", conflictPkg, "0", cleanDomain)
-            )
-            shizuku.runCommand(
-                arrayOf(
-                    "pm",
-                    "set-app-links-user-selection",
-                    "--user",
-                    currentUserId,
-                    "--package",
-                    conflictPkg,
-                    "false",
-                    cleanDomain
-                )
-            )
-            // If the competing package still holds the domain (e.g. immutable verified/system),
-            // explicitly deny that single domain on the competing package so Android yields it.
-            if (isDomainActiveOnDevice(conflictPkg, cleanDomain)) {
-                shizuku.runCommand(
-                    arrayOf("pm", "set-app-links", "--package", conflictPkg, "3", cleanDomain)
-                )
+        demoteCompetingDomains(
+            targetPackage = target,
+            competingDomainsByPackage = competingPackages.distinct().associateWith {
+                listOf(cleanDomain)
             }
-        }
+        )
 
         val allowRes = setLinkHandlingAllowed(target, true)
         if (allowRes.isFailure) return allowRes
 
+        clearDeniedDomainsIfNeeded(target, listOf(cleanDomain))
         approveDomainWithStateFallback(target, cleanDomain)
         shizuku.runCommand(
             arrayOf(
@@ -932,12 +1132,35 @@ class AppLinksRepository(
     }.getOrNull()
 
     /**
-     * Identifies installed generic web browsers using both the empty-authority `http:`
-     * probe and an unregistered `.invalid` HTTPS host probe (catches OEM browsers that
-     * ignore empty-host probes).
+     * Identifies genuine web browsers via `CATEGORY_APP_BROWSER` (`ACTION_MAIN` and
+     * `ACTION_VIEW` probes) so download managers, webview containers, and social apps
+     * with catch-all `https` filters are never mislabeled as web browsers.
      */
-    private fun detectBrowserPackages(pm: PackageManager): Set<String> {
+    private fun detectTrueBrowserPackages(pm: PackageManager): Set<String> {
         val browsers = HashSet<String>()
+        val probes = listOf(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_APP_BROWSER),
+            Intent(Intent.ACTION_VIEW, Uri.parse("http://")).addCategory(Intent.CATEGORY_APP_BROWSER)
+        )
+        for (probe in probes) {
+            for (ri in queryActivitiesCompat(pm, probe, PackageManager.MATCH_ALL)) {
+                val actInfo = ri.activityInfo ?: continue
+                val pkg = actInfo.packageName ?: continue
+                if (!AppLinksParser.isSystemResolverComponent(pkg, actInfo.name.orEmpty())) {
+                    browsers.add(pkg)
+                }
+            }
+        }
+        return browsers
+    }
+
+    /**
+     * Identifies packages declaring generic catch-all `http`/`https` intent filters
+     * (without host restrictions), such as browsers, download managers, and link interceptors.
+     */
+    private fun detectCatchAllUrlPackages(pm: PackageManager): Set<String> {
+        val catchAll = HashSet<String>()
         val probes = listOf(
             Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
@@ -948,13 +1171,14 @@ class AppLinksRepository(
         )
         for (probe in probes) {
             for (ri in queryActivitiesCompat(pm, probe, PackageManager.MATCH_ALL)) {
-                val pkg = ri.activityInfo?.packageName ?: continue
-                if (pkg !in SYSTEM_RESOLVER_PACKAGES) {
-                    browsers.add(pkg)
+                val actInfo = ri.activityInfo ?: continue
+                val pkg = actInfo.packageName ?: continue
+                if (!AppLinksParser.isSystemResolverComponent(pkg, actInfo.name.orEmpty())) {
+                    catchAll.add(pkg)
                 }
             }
         }
-        return browsers
+        return catchAll
     }
 
     private fun findBestMatchingDomainEntry(
@@ -987,7 +1211,8 @@ class AppLinksRepository(
         val viewIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
         }
-        val browserPackages = detectBrowserPackages(pm)
+        val trueBrowserPackages = detectTrueBrowserPackages(pm)
+        val catchAllUrlPackages = detectCatchAllUrlPackages(pm)
 
         // 1. Determine the true system default handler (what Launch link will open right now).
         val resolvedDefault = resolveActivityCompat(pm, viewIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -1008,13 +1233,19 @@ class AppLinksRepository(
             ),
             recordLog = false
         ).getOrNull()?.let { res ->
-            if (res.isSuccess) AppLinksParser.parseResolveActivityOutput(res.stdout) else null
+            if (res.isSuccess || res.stdout.isNotBlank()) {
+                AppLinksParser.parseResolveActivityOutput(res.stdout)
+            } else {
+                null
+            }
         }
 
         val pmPkg = pmComponent?.substringBefore('/')
         val defaultPkg = pmPkg ?: resolvedDefault?.activityInfo?.packageName
         val defaultActivity = pmComponent?.substringAfter('/', "")?.takeIf { it.isNotEmpty() }
             ?: resolvedDefault?.activityInfo?.name.orEmpty()
+        val isDefaultSystemChooser = defaultPkg != null &&
+            AppLinksParser.isSystemResolverComponent(defaultPkg, defaultActivity)
 
         val knownByPkg = knownApps.associateBy { it.packageName }
         val handlersMap = linkedMapOf<String, ResolvedLinkHandler>()
@@ -1024,11 +1255,21 @@ class AppLinksRepository(
             activityName: String,
             label: String
         ) {
-            if (pkg in SYSTEM_RESOLVER_PACKAGES) return
-            val isDefault = pkg == defaultPkg
-            val isBrowser = pkg in browserPackages
+            if (AppLinksParser.isSystemResolverComponent(pkg, activityName)) return
+            val isDefault = !isDefaultSystemChooser && pkg == defaultPkg
             val appInfo = knownByPkg[pkg]
-            val matchedEntry = if (isBrowser) null else findBestMatchingDomainEntry(appInfo, urlHost)
+            val category = AppLinksParser.classifyLinkHandler(
+                packageName = pkg,
+                urlHost = urlHost,
+                trueBrowserPackages = trueBrowserPackages,
+                catchAllUrlPackages = catchAllUrlPackages,
+                knownApp = appInfo
+            )
+            val matchedEntry = if (category == LinkHandlerCategory.DEDICATED_APP) {
+                findBestMatchingDomainEntry(appInfo, urlHost)
+            } else {
+                null
+            }
             val existing = handlersMap[pkg]
             if (existing == null ||
                 (isDefault && !existing.isDefault) ||
@@ -1039,14 +1280,18 @@ class AppLinksRepository(
                     activityName = activityName.ifBlank { existing?.activityName.orEmpty() },
                     appLabel = label,
                     isDefault = isDefault,
-                    isBrowser = isBrowser,
-                    linkHandlingAllowed = if (isBrowser) null else appInfo?.linkHandlingAllowed,
+                    category = category,
+                    linkHandlingAllowed = if (category == LinkHandlerCategory.DEDICATED_APP) {
+                        appInfo?.linkHandlingAllowed
+                    } else {
+                        null
+                    },
                     matchedDomainEntry = matchedEntry
                 )
             }
         }
 
-        // 2. Global PackageManager query (returns browsers + currently approved app).
+        // 2. Global PackageManager query (returns browsers, generic catch-alls, and approved app).
         for (ri in queryActivitiesCompat(pm, viewIntent, PackageManager.MATCH_ALL)) {
             val actInfo = ri.activityInfo ?: continue
             val pkg = actInfo.packageName ?: continue
@@ -1055,7 +1300,7 @@ class AppLinksRepository(
             recordHandler(pkg, actInfo.name.orEmpty(), label)
         }
 
-        // 3. Shell `pm query-activities` cross-check when Shizuku is reachable.
+        // 3. Shell `pm query-activities` cross-check using full action/category names.
         val pmQueriedComponents = shizuku.runCommand(
             arrayOf(
                 "pm",
@@ -1072,13 +1317,19 @@ class AppLinksRepository(
             ),
             recordLog = false
         ).getOrNull()?.let { res ->
-            if (res.isSuccess) AppLinksParser.parseQueryActivitiesOutput(res.stdout) else emptyList()
+            if (res.isSuccess || res.stdout.isNotBlank()) {
+                AppLinksParser.parseQueryActivitiesOutput(res.stdout)
+            } else {
+                emptyList()
+            }
         }.orEmpty()
 
         for (comp in pmQueriedComponents) {
             val pkg = comp.substringBefore('/')
             val act = comp.substringAfter('/', "")
-            if (InputValidator.isValidPackageName(pkg)) {
+            if (InputValidator.isValidPackageName(pkg) &&
+                !AppLinksParser.isSystemResolverComponent(pkg, act)
+            ) {
                 recordHandler(pkg, act, resolveAppLabel(pkg))
             }
         }
@@ -1089,7 +1340,7 @@ class AppLinksRepository(
         // (host + path/prefix/pattern) without hiding unverified non-browser apps.
         val candidatePackages = linkedSetOf<String>()
         for (app in knownApps) {
-            if (app.packageName in browserPackages) continue
+            if (app.packageName in trueBrowserPackages) continue
             if (app.domains.any {
                     AppLinksParser.hostMatchesDomain(urlHost, it.domain) ||
                         AppLinksParser.hostRelatedToDomain(urlHost, it.domain)
@@ -1101,7 +1352,7 @@ class AppLinksRepository(
         // Also scan installed non-browser third-party apps (catches apps not yet in knownApps
         // or when Test link is opened before Shizuku connects).
         for (pkg in queryLocalThirdPartyPackages()) {
-            if (pkg !in browserPackages) {
+            if (pkg !in trueBrowserPackages) {
                 candidatePackages.add(pkg)
             }
         }
@@ -1121,9 +1372,22 @@ class AppLinksRepository(
             recordHandler(pkg, actInfo.name.orEmpty(), label)
         }
 
-        // Refresh live App Links state for matched non-browser apps that were not in knownApps.
+        // 5. Cross-check loaded AppLinkInfo domain lists so any installed non-browser app
+        // declaring a matching host always appears under Matching apps (even if a bare URL
+        // or strict path filter did not return an Activity from PackageManager).
+        for (app in knownApps) {
+            if (app.packageName in trueBrowserPackages) continue
+            if (app.packageName in handlersMap) continue
+            if (app.domains.any { AppLinksParser.hostMatchesDomain(urlHost, it.domain) }) {
+                recordHandler(app.packageName, "", app.appLabel)
+            }
+        }
+
+        // Refresh live App Links state for matched dedicated apps not yet in knownApps.
         val enrichedHandlers = handlersMap.values.map { handler ->
-            if (!handler.isBrowser && handler.linkHandlingAllowed == null) {
+            if (handler.category == LinkHandlerCategory.DEDICATED_APP &&
+                handler.linkHandlingAllowed == null
+            ) {
                 val liveInfo = inspectPackageLinksInternal(
                     packageName = handler.packageName,
                     thirdPartyPackages = cachedThirdPartyPackages,
@@ -1146,7 +1410,7 @@ class AppLinksRepository(
         val enrichedByPkg = enrichedHandlers.associateBy { it.packageName }
         val defaultHandler = when {
             defaultPkg == null -> null
-            defaultPkg in SYSTEM_RESOLVER_PACKAGES -> ResolvedLinkHandler(
+            isDefaultSystemChooser -> ResolvedLinkHandler(
                 packageName = defaultPkg,
                 activityName = defaultActivity,
                 appLabel = str(R.string.test_link_system_chooser),
@@ -1154,24 +1418,52 @@ class AppLinksRepository(
                 isSystemChooser = true
             )
             enrichedByPkg.containsKey(defaultPkg) -> enrichedByPkg[defaultPkg]
-            else -> ResolvedLinkHandler(
-                packageName = defaultPkg,
-                activityName = defaultActivity,
-                appLabel = resolveAppLabel(defaultPkg),
-                isDefault = true,
-                isBrowser = defaultPkg in browserPackages
-            )
+            else -> {
+                val appInfo = knownByPkg[defaultPkg]
+                val category = AppLinksParser.classifyLinkHandler(
+                    packageName = defaultPkg,
+                    urlHost = urlHost,
+                    trueBrowserPackages = trueBrowserPackages,
+                    catchAllUrlPackages = catchAllUrlPackages,
+                    knownApp = appInfo
+                )
+                ResolvedLinkHandler(
+                    packageName = defaultPkg,
+                    activityName = defaultActivity,
+                    appLabel = resolveAppLabel(defaultPkg),
+                    isDefault = true,
+                    category = category,
+                    linkHandlingAllowed = if (category == LinkHandlerCategory.DEDICATED_APP) {
+                        appInfo?.linkHandlingAllowed
+                    } else {
+                        null
+                    },
+                    matchedDomainEntry = if (category == LinkHandlerCategory.DEDICATED_APP) {
+                        findBestMatchingDomainEntry(appInfo, urlHost)
+                    } else {
+                        null
+                    }
+                )
+            }
         }
 
-        // Sort matching dedicated apps first (default -> active -> label), then browsers.
+        // Sort dedicated matching apps first, then genuine browsers, then generic catch-all handlers.
         val sortedHandlers = enrichedHandlers.sortedWith(
-            compareBy<ResolvedLinkHandler> { if (it.isBrowser) 1 else 0 }
+            compareBy<ResolvedLinkHandler> {
+                when (it.category) {
+                    LinkHandlerCategory.DEDICATED_APP -> 0
+                    LinkHandlerCategory.BROWSER -> 1
+                    LinkHandlerCategory.GENERIC_URL_HANDLER -> 2
+                }
+            }
                 .thenByDescending { it.isDefault }
                 .thenByDescending { it.isDomainActiveForHost }
                 .thenBy { it.appLabel.lowercase(Locale.ROOT) }
         )
 
-        val appHandlers = sortedHandlers.filter { !it.isBrowser && !it.isSystemChooser }
+        val appHandlers = sortedHandlers.filter {
+            it.category == LinkHandlerCategory.DEDICATED_APP && !it.isSystemChooser
+        }
         val diagnosis = AppLinksParser.diagnoseTestLink(
             urlHost = urlHost,
             defaultHandler = defaultHandler,

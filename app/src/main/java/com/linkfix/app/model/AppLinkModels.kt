@@ -31,10 +31,35 @@ data class DomainEntry(
     val isForceApproved: Boolean
         get() = verificationState == "approved"
 
+    /**
+     * Global verification/approval states stored in `Domain verification state:` that
+     * Android enforces across packages even when `linkHandlingAllowed == false`.
+     */
+    val hasGlobalVerificationClaim: Boolean
+        get() = isImmutableVerified || isForceApproved
+
+    val isDenied: Boolean
+        get() = verificationState == "denied"
+
     val isNumericFailure: Boolean
         get() = verificationState.toIntOrNull()?.let { it >= 1024 } == true ||
             verificationState == "legacy_failure" ||
             verificationState == "none"
+
+    /**
+     * True when the domain is stuck in an unverified numeric failure (`1024+`),
+     * `legacy_failure`, or `denied` (`3`) state that typically requires `Force approve`.
+     */
+    val needsForceApproval: Boolean
+        get() = isDenied || (
+            !isEffectivelyActive && (
+                verificationState.toIntOrNull()?.let { it >= 1024 } == true ||
+                    verificationState == "legacy_failure"
+                )
+            )
+
+    val isActionableToggle: Boolean
+        get() = !isImmutableVerified && !domain.startsWith("*")
 
     val isEffectivelyActive: Boolean
         get() = isImmutableVerified || isForceApproved || isUserEnabled
@@ -56,6 +81,14 @@ data class AppLinkInfo(
 
     val hasAnyUnverified: Boolean
         get() = domains.any { it.isNumericFailure }
+
+    val actionableDomains: List<DomainEntry>
+        get() = domains.filter { it.isActionableToggle }
+
+    val areAllActionableDomainsEnabled: Boolean
+        get() = linkHandlingAllowed &&
+            actionableDomains.isNotEmpty() &&
+            actionableDomains.all { it.isEffectivelyActive }
 }
 
 data class InstalledUserApp(
@@ -80,6 +113,13 @@ data class DomainClaim(
     /** True when the app allows link handling and this domain is actively claimed on it. */
     val isHandlingDomain: Boolean
         get() = linkHandlingAllowed && entry.isEffectivelyActive
+
+    /**
+     * True when this app either handles the domain right now OR still holds a global
+     * `verified`/`approved` claim that blocks other apps until demoted.
+     */
+    val holdsDomainClaim: Boolean
+        get() = isHandlingDomain || entry.hasGlobalVerificationClaim
 }
 
 enum class AppFilter(@StringRes val labelRes: Int) {
@@ -87,6 +127,18 @@ enum class AppFilter(@StringRes val labelRes: Int) {
     ALL(R.string.filter_all),
     UNVERIFIED(R.string.filter_unverified),
     CONFLICTS(R.string.filter_conflicts)
+}
+
+enum class DetailPrimaryBannerState {
+    CONFLICT,
+    FORCE_APPROVE,
+    NONE
+}
+
+enum class LinkHandlerCategory {
+    DEDICATED_APP,
+    BROWSER,
+    GENERIC_URL_HANDLER
 }
 
 enum class TestLinkDiagnosis {
@@ -105,10 +157,16 @@ data class ResolvedLinkHandler(
     val appLabel: String,
     val isDefault: Boolean,
     val isSystemChooser: Boolean = false,
-    val isBrowser: Boolean = false,
+    val category: LinkHandlerCategory = LinkHandlerCategory.DEDICATED_APP,
     val linkHandlingAllowed: Boolean? = null,
     val matchedDomainEntry: DomainEntry? = null
 ) {
+    val isBrowser: Boolean
+        get() = category == LinkHandlerCategory.BROWSER
+
+    val isGenericUrlHandler: Boolean
+        get() = category == LinkHandlerCategory.GENERIC_URL_HANDLER
+
     val isDomainActiveForHost: Boolean
         get() = linkHandlingAllowed == true && matchedDomainEntry?.isEffectivelyActive == true
 }
@@ -122,10 +180,15 @@ data class LinkTestResult(
     val diagnosis: TestLinkDiagnosis = TestLinkDiagnosis.DIRECT_TO_APP
 ) {
     val appHandlers: List<ResolvedLinkHandler>
-        get() = handlers.filter { !it.isBrowser && !it.isSystemChooser }
+        get() = handlers.filter {
+            it.category == LinkHandlerCategory.DEDICATED_APP && !it.isSystemChooser
+        }
 
     val browserHandlers: List<ResolvedLinkHandler>
-        get() = handlers.filter { it.isBrowser }
+        get() = handlers.filter { it.category == LinkHandlerCategory.BROWSER }
+
+    val genericUrlHandlers: List<ResolvedLinkHandler>
+        get() = handlers.filter { it.category == LinkHandlerCategory.GENERIC_URL_HANDLER }
 }
 
 data class BackupImportSummary(
