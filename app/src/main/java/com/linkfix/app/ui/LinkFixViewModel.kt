@@ -577,11 +577,18 @@ class LinkFixViewModel(application: Application) : AndroidViewModel(application)
             if (allowRes.isFailure) {
                 allowRes
             } else {
-                repository.setDomainsUserSelection(
-                    app.packageName,
-                    app.domains.map { it.domain },
-                    true
-                )
+                val selectableDomains = app.domains
+                    .filter { !it.isImmutableVerified && !it.isForceApproved && !it.domain.startsWith("*") }
+                    .map { it.domain }
+                if (selectableDomains.isEmpty()) {
+                    Result.success("")
+                } else {
+                    repository.setDomainsUserSelection(
+                        app.packageName,
+                        selectableDomains,
+                        true
+                    )
+                }
             }
         }
     }

@@ -212,15 +212,17 @@ object AppLinksParser {
                         }
 
                         Section.SELECTION_ENABLED -> {
-                            if (InputValidator.isValidDomain(trimmed, allowWildcard = true)) {
-                                enabledDomains.add(trimmed)
-                            }
+                            trimmed.split(',', ' ')
+                                .map { it.trim() }
+                                .filter { InputValidator.isValidDomain(it, allowWildcard = true) }
+                                .forEach { enabledDomains.add(it) }
                         }
 
                         Section.SELECTION_DISABLED -> {
-                            if (InputValidator.isValidDomain(trimmed, allowWildcard = true)) {
-                                disabledDomains.add(trimmed)
-                            }
+                            trimmed.split(',', ' ')
+                                .map { it.trim() }
+                                .filter { InputValidator.isValidDomain(it, allowWildcard = true) }
+                                .forEach { disabledDomains.add(it) }
                         }
 
                         Section.INVALID_DOMAINS,

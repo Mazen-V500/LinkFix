@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="mintGrad" x1="32" y1="480" x2="350.33" y2="161.67" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#70E1A8"/>
+      <stop offset="55%" stop-color="#7CE7B5"/>
+      <stop offset="100%" stop-color="#8CEEC3"/>
+    </linearGradient>
+    <linearGradient id="emeraldGrad" x1="161.67" y1="350.33" x2="480" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#13BA66"/>
+      <stop offset="55%" stop-color="#1CCA77"/>
+      <stop offset="100%" stop-color="#24D381"/>
+    </linearGradient>
+    <radialGradient id="frostGrad" cx="320.54" cy="192.04" r="172.31" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#A6F3F6"/>
+      <stop offset="100%" stop-color="#78E9E4"/>
+    </radialGradient>
+    <clipPath id="emeraldClip">
+      <path d="M249.28,32 L392.39,32 A87.61,87.61 0 0,1 480,119.61 L480,262.72 A87.61,87.61 0 0,1 392.39,350.33 L249.28,350.33 A87.61,87.61 0 0,1 161.67,262.72 L161.67,119.61 A87.61,87.61 0 0,1 249.28,32 Z"/>
+    </clipPath>
+  </defs>
+  <path d="M119.61,194.09 L262.72,194.09 A55.2,55.2 0 0,1 317.91,249.28 L317.91,392.39 A55.2,55.2 0 0,1 262.72,447.58 L119.61,447.58 A55.2,55.2 0 0,1 64.42,392.39 L64.42,249.28 A55.2,55.2 0 0,1 119.61,194.09 Z" stroke="url(#mintGrad)" stroke-width="64.83" fill="none"/>
+  <path d="M249.28,32 L392.39,32 A87.61,87.61 0 0,1 480,119.61 L480,262.72 A87.61,87.61 0 0,1 392.39,350.33 L249.28,350.33 A87.61,87.61 0 0,1 161.67,262.72 L161.67,119.61 A87.61,87.61 0 0,1 249.28,32 Z" fill="url(#emeraldGrad)"/>
+  <g clip-path="url(#emeraldClip)">
+    <path d="M119.61,194.09 L262.72,194.09 A55.2,55.2 0 0,1 317.91,249.28 L317.91,392.39 A55.2,55.2 0 0,1 262.72,447.58 L119.61,447.58 A55.2,55.2 0 0,1 64.42,392.39 L64.42,249.28 A55.2,55.2 0 0,1 119.61,194.09 Z" stroke="url(#frostGrad)" stroke-width="64.83" fill="none"/>
+  </g>
+  <path d="M312.37,107.93 L384.5,107.93 A19.57,19.57 0 0,1 404.07,127.5 L404.07,199.63 A19.57,19.57 0 0,1 364.93,199.63 L364.93,174.74 L286.19,253.48 A19.57,19.57 0 0,1 258.52,225.81 L337.26,147.07 L312.37,147.07 A19.57,19.57 0 0,1 312.37,107.93 Z" fill="#FFFFFF"/>
+</svg>

@@ -40,13 +40,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -69,7 +69,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -82,7 +81,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -90,10 +88,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -101,6 +97,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -144,40 +141,24 @@ fun AppListScreen(
 ) {
     val topAppBarState = rememberTopAppBarState()
     val pullToRefreshState = rememberPullToRefreshState()
-    val searchBarState = rememberSearchBarState()
-    val searchTextFieldState = rememberTextFieldState(initialText = state.searchQuery)
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var isCompactSearchOpen by rememberSaveable { mutableStateOf(state.searchQuery.isNotEmpty()) }
-    var lastDispatchedQuery by remember { mutableStateOf(state.searchQuery) }
-    val currentOnSearchChange by rememberUpdatedState(onSearchChange)
     val compactSearchFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(state.searchQuery) {
-        if (state.searchQuery != lastDispatchedQuery) {
-            lastDispatchedQuery = state.searchQuery
-            if (searchTextFieldState.text.toString() != state.searchQuery) {
-                searchTextFieldState.setTextAndPlaceCursorAtEnd(state.searchQuery)
-            }
-        }
         if (state.searchQuery.isNotEmpty()) {
             isCompactSearchOpen = true
         }
     }
 
-    LaunchedEffect(searchTextFieldState) {
-        snapshotFlow { searchTextFieldState.text.toString() }
-            .collect { text ->
-                if (text != lastDispatchedQuery) {
-                    lastDispatchedQuery = text
-                    currentOnSearchChange(text)
-                }
-            }
-    }
-
     LaunchedEffect(isCompactHeight, isCompactSearchOpen) {
         if (isCompactHeight && isCompactSearchOpen) {
             compactSearchFocusRequester.requestFocus()
+            keyboardController?.show()
         }
     }
 
@@ -203,22 +184,54 @@ fun AppListScreen(
         derivedStateOf { isCompactHeight || topAppBarState.collapsedFraction < 0.01f }
     }
 
-    val isTopBarScrolled by remember(topAppBarState) {
-        derivedStateOf { topAppBarState.overlappedFraction > 0.01f }
+    val isListAtTop by remember(listState, gridState) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 &&
+                listState.firstVisibleItemScrollOffset == 0 &&
+                gridState.firstVisibleItemIndex == 0 &&
+                gridState.firstVisibleItemScrollOffset == 0
+        }
     }
-    val pinnedSearchBg by animateColorAsState(
-        targetValue = if (isTopBarScrolled) {
+
+    val isPullingToRefresh by remember(pullToRefreshState) {
+        derivedStateOf { pullToRefreshState.distanceFraction > 0.01f }
+    }
+
+    // Reset stale TopAppBarState.contentOffset whenever the list rests at the top or
+    // during a downward pull-to-refresh drag so the header never sticks in scrolled state.
+    LaunchedEffect(isListAtTop, isPullingToRefresh) {
+        if (isListAtTop || isPullingToRefresh) {
+            topAppBarState.contentOffset = 0f
+        }
+    }
+
+    // Drive BOTH the TopAppBar and the pinned Search Bar wrapper from a single shared
+    // elevated-header state so the two surfaces can never diverge in color.
+    val isHeaderElevated by remember(isCompactHeight, topAppBarState) {
+        derivedStateOf {
+            if (isPullingToRefresh) {
+                false
+            } else if (isCompactHeight) {
+                !isListAtTop
+            } else {
+                topAppBarState.collapsedFraction > 0.01f || !isListAtTop
+            }
+        }
+    }
+    val headerContainerColor by animateColorAsState(
+        targetValue = if (isHeaderElevated) {
             MaterialTheme.colorScheme.surfaceContainer
         } else {
             MaterialTheme.colorScheme.surface
         },
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "pinned_search_bg"
+        label = "header_container_color"
     )
 
     LaunchedEffect(isCompactHeight) {
         if (isCompactHeight) {
             topAppBarState.heightOffset = 0f
+            topAppBarState.contentOffset = 0f
         }
     }
 
@@ -312,6 +325,12 @@ fun AppListScreen(
                                 },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                    }
+                                ),
                                 colors = TextFieldDefaults.colors(
                                     focusedContainerColor = Color.Transparent,
                                     unfocusedContainerColor = Color.Transparent,
@@ -341,8 +360,8 @@ fun AppListScreen(
                         scrollBehavior = scrollBehavior,
                         windowInsets = topBarInsets,
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                            containerColor = headerContainerColor,
+                            scrolledContainerColor = headerContainerColor
                         ),
                         title = titleContent,
                         actions = {
@@ -363,8 +382,8 @@ fun AppListScreen(
                     scrollBehavior = scrollBehavior,
                     windowInsets = topBarInsets,
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                        containerColor = headerContainerColor,
+                        scrolledContainerColor = headerContainerColor
                     ),
                     title = titleContent,
                     actions = actionsContent
@@ -411,50 +430,69 @@ fun AppListScreen(
                     val emptyMinHeight = (maxHeight - 220.dp).coerceAtLeast(160.dp)
                     val isEmpty = filteredApps.isEmpty() && unlistedMatches.isEmpty()
 
+                    LaunchedEffect(useGrid) {
+                        if (useGrid) {
+                            listState.scrollToItem(0)
+                        } else {
+                            gridState.scrollToItem(0)
+                        }
+                    }
+
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (!isCompactHeight) {
                             Surface(
-                                color = pinnedSearchBg,
+                                color = headerContainerColor,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                SearchBar(
-                                    state = searchBarState,
-                                    inputField = {
-                                        SearchBarDefaults.InputField(
-                                            textFieldState = searchTextFieldState,
-                                            searchBarState = searchBarState,
-                                            onSearch = { focusManager.clearFocus() },
-                                            placeholder = {
-                                                Text(
-                                                    text = stringResource(R.string.search_placeholder),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Search,
-                                                    contentDescription = null
-                                                )
-                                            },
-                                            trailingIcon = {
-                                                if (searchTextFieldState.text.isNotEmpty()) {
-                                                    IconButton(
-                                                        onClick = {
-                                                            searchTextFieldState.clearText()
-                                                            lastDispatchedQuery = ""
-                                                            onSearchChange("")
-                                                        }
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.Close,
-                                                            contentDescription = stringResource(R.string.action_clear)
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                TextField(
+                                    value = state.searchQuery,
+                                    onValueChange = onSearchChange,
+                                    placeholder = {
+                                        Text(
+                                            text = stringResource(R.string.search_placeholder),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Search,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        if (state.searchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { onSearchChange("") }) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Close,
+                                                    contentDescription = stringResource(R.string.action_clear)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = SearchBarDefaults.inputFieldShape,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(
+                                        onSearch = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                        }
+                                    ),
+                                    colors = TextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        focusedIndicatorColor = Color.Transparent,
+                                        unfocusedIndicatorColor = Color.Transparent,
+                                        disabledIndicatorColor = Color.Transparent,
+                                        focusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(
@@ -489,6 +527,7 @@ fun AppListScreen(
                         ) {
                         if (useGrid) {
                             LazyVerticalGrid(
+                                state = gridState,
                                 columns = GridCells.Fixed(2),
                                 contentPadding = PaddingValues(
                                     start = sidePadding,
@@ -600,6 +639,7 @@ fun AppListScreen(
                             // Single LazyColumn keeps the search TextField focused when filter
                             // results transition between empty and non-empty while typing.
                             LazyColumn(
+                                state = listState,
                                 contentPadding = PaddingValues(
                                     start = sidePadding,
                                     end = sidePadding,
@@ -726,7 +766,7 @@ private fun FiltersHeader(
             },
             style = MaterialTheme.typography.labelMedium,
             color = if (conflictAppTotal > 0) {
-                MaterialTheme.colorScheme.error
+                MaterialTheme.colorScheme.tertiary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
@@ -752,9 +792,9 @@ private fun FiltersHeader(
                 val isConflictHighlight = filter == AppFilter.CONFLICTS && count > 0
                 val chipColors = if (isConflictHighlight) {
                     FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onErrorContainer
+                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 } else {
                     FilterChipDefaults.filterChipColors()
@@ -1007,15 +1047,15 @@ private fun AppLinkCard(
                     if (hasConflict) {
                         StatusPill(
                             text = stringResource(R.string.badge_conflict_single),
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                             showWarning = true
                         )
                     } else if (app.unverifiedCount > 0) {
                         StatusPill(
                             text = stringResource(R.string.badge_unverified_single),
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

@@ -69,8 +69,20 @@ class CoreLogicTest {
             InputValidator.normalizeAndValidateHttpUrl("http://example.com/path")
         )
         assertEquals(
-            "https://x.com/user/status/123",
-            InputValidator.normalizeAndValidateHttpUrl("x.com/user/status/123")
+            "https://x.com/User_Name/status/1899123456789?s=46&t=AbCd_XyZ#top",
+            InputValidator.normalizeAndValidateHttpUrl("HTTPS://X.COM/User_Name/status/1899123456789?s=46&t=AbCd_XyZ#top")
+        )
+        assertEquals(
+            "https://x.com/User/status/123",
+            InputValidator.normalizeAndValidateHttpUrl("X.COM/User/status/123")
+        )
+        assertEquals(
+            "https://en.wikipedia.org/wiki/العربية",
+            InputValidator.normalizeAndValidateHttpUrl("https://en.wikipedia.org/wiki/العربية")
+        )
+        assertEquals(
+            "https://example.com:8443/Path?a=1|2",
+            InputValidator.normalizeAndValidateHttpUrl("https://EXAMPLE.COM:8443/Path?a=1|2")
         )
 
         assertNull(InputValidator.normalizeAndValidateHttpUrl("file:///etc/passwd"))
@@ -78,6 +90,9 @@ class CoreLogicTest {
         assertNull(InputValidator.normalizeAndValidateHttpUrl("javascript:alert(1)"))
         assertNull(InputValidator.normalizeAndValidateHttpUrl("intent://foo#Intent;end"))
         assertNull(InputValidator.normalizeAndValidateHttpUrl("https://evil.com/a b"))
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("https://x.com@evil.com/status/1"))
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("http:example.com/path"))
+        assertNull(InputValidator.normalizeAndValidateHttpUrl("https://example.com:99999/path"))
         assertNull(InputValidator.normalizeAndValidateHttpUrl("--flag"))
     }
 
@@ -552,11 +567,36 @@ class CoreLogicTest {
             assertTrue(contrastRatio(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5)
             assertTrue(contrastRatio(scheme.onTertiary, scheme.tertiary) >= 4.5)
             assertTrue(contrastRatio(scheme.onTertiaryContainer, scheme.tertiaryContainer) >= 4.5)
+            assertTrue(contrastRatio(scheme.tertiary, scheme.surface) >= 4.5)
             assertTrue(contrastRatio(scheme.onError, scheme.error) >= 4.5)
             assertTrue(contrastRatio(scheme.onErrorContainer, scheme.errorContainer) >= 4.5)
             assertTrue(contrastRatio(scheme.onSurface, scheme.surfaceContainerHigh) >= 4.5)
             assertTrue(contrastRatio(scheme.onSurfaceVariant, scheme.surfaceContainerHigh) >= 4.5)
+            assertTrue(contrastRatio(scheme.onSurfaceVariant, scheme.surfaceContainerHighest) >= 4.5)
         }
+    }
+
+    @Test
+    fun parser_handlesMultiDomainLinesInSelectionSections() {
+        val output = """
+            com.twitter.android:
+              Domain verification state:
+                twitter.com: 1024
+              User 0:
+                Verification link handling allowed: true
+                Selection state:
+                  Enabled:
+                    x.com mobile.x.com, t.co
+                  Disabled:
+                    abs.twimg.com, video.twimg.com
+        """.trimIndent()
+        val parsed = AppLinksParser.parse(output).single()
+        val byDomain = parsed.domains.associateBy { it.domain }
+        assertTrue(byDomain["x.com"]?.isUserEnabled == true)
+        assertTrue(byDomain["mobile.x.com"]?.isUserEnabled == true)
+        assertTrue(byDomain["t.co"]?.isUserEnabled == true)
+        assertTrue(byDomain["abs.twimg.com"]?.isUserDisabled == true)
+        assertTrue(byDomain["video.twimg.com"]?.isUserDisabled == true)
     }
 
     @Test

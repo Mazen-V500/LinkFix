@@ -170,11 +170,10 @@ class AppLinksRepository(
             shizuku.appendLog("[parser empty] preview:\n" + shellRes.stdout.take(500))
         }
 
-        // Discover ANY installed user app declaring http/https web-link filters that may have
-        // been omitted from the bulk `pm get-app-links` output (e.g. patched/sideloaded apps
-        // on Android 15–17 / MagicOS 10–11), without hardcoding package keywords.
-        val missingThirdParty = thirdPartyPackages - parsedPkgSet
-        if (missingThirdParty.isNotEmpty()) {
+        // Discover ANY installed user app declaring http/https web-link filters — including
+        // companion non-autoVerify hosts omitted from `pm get-app-links` (e.g. multi-host apps
+        // or patched/sideloaded apps on Android 15–17 / MagicOS 10–11).
+        if (thirdPartyPackages.isNotEmpty()) {
             val resolversRes = shizuku.runCommand(
                 arrayOf("dumpsys", "package", "resolvers"),
                 recordLog = false
@@ -183,14 +182,28 @@ class AppLinksRepository(
             val resolverHostsByPkg = if (resolversRes != null && resolversRes.stdout.isNotBlank()) {
                 AppLinksParser.extractWebLinkPackagesFromResolvers(
                     resolversOutput = resolversRes.stdout,
-                    targetPackages = missingThirdParty
+                    targetPackages = thirdPartyPackages
                 )
             } else {
                 emptyMap()
             }
 
+            if (resolverHostsByPkg.isNotEmpty()) {
+                for (index in parsedList.indices) {
+                    val item = parsedList[index]
+                    val extraHosts = resolverHostsByPkg[item.packageName].orEmpty()
+                    if (extraHosts.isNotEmpty()) {
+                        val merged = mergeMissingDomains(item.domains, extraHosts)
+                        if (merged.size != item.domains.size) {
+                            parsedList[index] = item.copy(domains = merged)
+                        }
+                    }
+                }
+            }
+
+            val missingThirdParty = thirdPartyPackages - parsedPkgSet
             val candidates = if (resolverHostsByPkg.isNotEmpty()) {
-                resolverHostsByPkg.keys.toList()
+                resolverHostsByPkg.keys.filter { it in missingThirdParty }
             } else if (resolversRes == null || resolversRes.stdout.isBlank()) {
                 missingThirdParty.sorted().take(MAX_FALLBACK_PROBE_COUNT)
             } else {
@@ -211,29 +224,19 @@ class AppLinksRepository(
                                 ).getOrNull()
 
                                 val fallbackHosts = resolverHostsByPkg[pkg].orEmpty()
-                                when {
-                                    direct != null && direct.domains.isNotEmpty() -> {
-                                        ParsedPackageLinks(
-                                            packageName = direct.packageName,
-                                            signatures = direct.signatures,
-                                            linkHandlingAllowed = direct.linkHandlingAllowed,
-                                            domains = direct.domains
-                                        )
-                                    }
-                                    fallbackHosts.isNotEmpty() -> {
-                                        ParsedPackageLinks(
-                                            packageName = pkg,
-                                            signatures = direct?.signatures.orEmpty(),
-                                            linkHandlingAllowed = direct?.linkHandlingAllowed ?: true,
-                                            domains = fallbackHosts.map { host ->
-                                                DomainEntry(
-                                                    domain = host,
-                                                    verificationState = "none"
-                                                )
-                                            }
-                                        )
-                                    }
-                                    else -> null
+                                val combinedDomains = mergeMissingDomains(
+                                    direct?.domains.orEmpty(),
+                                    fallbackHosts
+                                )
+                                if (combinedDomains.isNotEmpty()) {
+                                    ParsedPackageLinks(
+                                        packageName = direct?.packageName ?: pkg,
+                                        signatures = direct?.signatures.orEmpty(),
+                                        linkHandlingAllowed = direct?.linkHandlingAllowed ?: true,
+                                        domains = combinedDomains
+                                    )
+                                } else {
+                                    null
                                 }
                             }
                         }
@@ -265,6 +268,18 @@ class AppLinksRepository(
                 installedUserApps = installedUserApps
             )
         )
+    }
+
+    private fun mergeMissingDomains(
+        existing: List<DomainEntry>,
+        extraHosts: List<String>
+    ): List<DomainEntry> {
+        if (extraHosts.isEmpty()) return existing
+        val knownLower = existing.mapTo(HashSet()) { it.domain.lowercase(Locale.ROOT) }
+        val additions = extraHosts
+            .filter { knownLower.add(it.lowercase(Locale.ROOT)) }
+            .map { host -> DomainEntry(domain = host, verificationState = "none") }
+        return if (additions.isEmpty()) existing else (existing + additions).sortedBy { it.domain }
     }
 
     suspend fun inspectPackageDirectly(
@@ -306,7 +321,7 @@ class AppLinksRepository(
         val allowed = parsed?.linkHandlingAllowed ?: true
         val signatures = parsed?.signatures.orEmpty()
 
-        if (domains.isEmpty() && allowDumpsysFallback) {
+        if (allowDumpsysFallback) {
             val dumpRes = shizuku.runCommand(
                 arrayOf("dumpsys", "package", pkg),
                 recordLog = false
@@ -314,9 +329,7 @@ class AppLinksRepository(
             if (dumpRes != null && dumpRes.stdout.isNotBlank()) {
                 val extractedHosts = AppLinksParser.extractWebHostsFromDumpsys(dumpRes.stdout)
                 if (extractedHosts.isNotEmpty()) {
-                    domains = extractedHosts.map { host ->
-                        DomainEntry(domain = host, verificationState = "none")
-                    }
+                    domains = mergeMissingDomains(domains, extractedHosts)
                 }
             }
         }
@@ -459,19 +472,17 @@ class AppLinksRepository(
         val approveRes = shizuku.runCommand(
             arrayOf("pm", "set-app-links", "--package", pkg, "2", "all")
         )
-        val approveOk = approveRes.getOrNull()?.isSuccess == true
+        var approveOk = approveRes.getOrNull()?.isSuccess == true
         if (!approveOk) {
-            shizuku.runCommand(
+            val verifyRes = shizuku.runCommand(
                 arrayOf("pm", "set-app-links", "--package", pkg, "1", "all")
             )
+            approveOk = verifyRes.getOrNull()?.isSuccess == true
         }
 
         if (domains.isNotEmpty()) {
             val selRes = setDomainsUserSelection(pkg, domains, true)
-            if (selRes.isSuccess) {
-                val msg = selRes.getOrNull().orEmpty()
-                if (msg.isNotEmpty()) return Result.success(msg)
-            } else if (!approveOk) {
+            if (!approveOk) {
                 return selRes
             }
         }
@@ -554,11 +565,12 @@ class AppLinksRepository(
         val approveRes = shizuku.runCommand(
             arrayOf("pm", "set-app-links", "--package", target, "2", cleanDomain)
         )
-        val approveOk = approveRes.getOrNull()?.isSuccess == true
+        var approveOk = approveRes.getOrNull()?.isSuccess == true
         if (!approveOk) {
-            shizuku.runCommand(
+            val verifyRes = shizuku.runCommand(
                 arrayOf("pm", "set-app-links", "--package", target, "1", cleanDomain)
             )
+            approveOk = verifyRes.getOrNull()?.isSuccess == true
         }
 
         val selRes = setDomainsUserSelection(target, listOf(cleanDomain), true)

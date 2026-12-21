@@ -10,7 +10,6 @@
 
 package com.linkfix.app.security
 
-import java.net.URI
 import java.util.Locale
 
 /**
@@ -79,8 +78,10 @@ object InputValidator {
 
     /**
      * Validates and normalizes an external HTTP/HTTPS URL for link testing and launching.
-     * Non-web schemes (`file:`, `content:`, `intent:`, `javascript:`, etc.) are rejected.
-     * Bare domains/paths such as `example.com/path` default to `https://`.
+     * Non-web schemes (`file:`, `content:`, `intent:`, `javascript:`, etc.) and userinfo
+     * authorities (`user@host`) are rejected. Only the scheme and host are lowercased so
+     * Android's case-sensitive IntentFilter matching works reliably, while the exact path,
+     * query string, and fragment are preserved verbatim.
      */
     fun normalizeAndValidateHttpUrl(raw: String): String? {
         val trimmed = raw.trim()
@@ -88,27 +89,49 @@ object InputValidator {
         if (trimmed.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F }) return null
         if (trimmed.startsWith("-")) return null
 
-        val candidate = if (schemePrefixRegex.matches(trimmed)) {
-            trimmed
+        val scheme: String
+        val afterScheme: String
+        if (schemePrefixRegex.matches(trimmed)) {
+            val colonIdx = trimmed.indexOf(':')
+            val rawScheme = trimmed.substring(0, colonIdx).lowercase(Locale.ROOT)
+            if (rawScheme != "http" && rawScheme != "https") return null
+            if (!trimmed.startsWith("://", startIndex = colonIdx)) return null
+            scheme = rawScheme
+            afterScheme = trimmed.substring(colonIdx + 3)
         } else {
-            val hostPart = trimmed
-                .substringBefore('/')
-                .substringBefore('?')
-                .substringBefore('#')
-                .substringBefore(':')
-            if (!isValidDomain(hostPart, allowWildcard = false)) return null
-            "https://$trimmed"
+            scheme = "https"
+            afterScheme = trimmed
         }
 
-        val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
-        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return null
-        if (scheme != "http" && scheme != "https") return null
+        if (afterScheme.isEmpty()) return null
 
-        val host = uri.host ?: return null
-        if (!isValidDomain(host, allowWildcard = false)) return null
+        val authorityEnd = afterScheme.indexOfFirst { it == '/' || it == '?' || it == '#' }
+            .let { if (it < 0) afterScheme.length else it }
+        val authority = afterScheme.substring(0, authorityEnd)
+        val remainder = afterScheme.substring(authorityEnd)
 
-        if (uri.port != -1 && uri.port !in 1..65535) return null
-        return candidate
+        if (authority.isEmpty() || authority.contains('@')) return null
+
+        val colonPortIdx = authority.indexOf(':')
+        val rawHost: String
+        val portSuffix: String
+        if (colonPortIdx >= 0) {
+            rawHost = authority.substring(0, colonPortIdx)
+            val portStr = authority.substring(colonPortIdx + 1)
+            if (portStr.isEmpty() || !portStr.all { it.isDigit() }) return null
+            val port = portStr.toIntOrNull() ?: return null
+            if (port !in 1..65535) return null
+            portSuffix = ":$port"
+        } else {
+            rawHost = authority
+            portSuffix = ""
+        }
+
+        if (!isValidDomain(rawHost, allowWildcard = false)) return null
+        val normalizedHost = rawHost.lowercase(Locale.ROOT)
+        val normalized = "$scheme://$normalizedHost$portSuffix$remainder"
+        if (normalized.length > MAX_URL_LENGTH) return null
+        return normalized
     }
 
     /**

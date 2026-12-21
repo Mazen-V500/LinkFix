@@ -322,7 +322,6 @@ fun AppDetailScreen(
                                 icon = Icons.Rounded.RestartAlt,
                                 shape = MenuDefaults.standaloneItemShape,
                                 enabled = !isBusy,
-                                isDestructive = true,
                                 onClick = {
                                     menuScrubState.dismiss()
                                     showResetConfirm = true
@@ -451,8 +450,8 @@ fun AppDetailScreen(
                                                     R.string.badge_unverified_count,
                                                     app.unverifiedCount
                                                 ),
-                                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         if (app.isSystemApp) {
@@ -509,7 +508,7 @@ fun AppDetailScreen(
                         Card(
                             shape = MaterialTheme.shapes.large,
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -518,14 +517,14 @@ fun AppDetailScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.WarningAmber,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = stringResource(R.string.detail_conflict_title),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
@@ -535,7 +534,7 @@ fun AppDetailScreen(
                                 Text(
                                     text = stringResource(R.string.detail_conflict_body, names),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Button(
@@ -543,8 +542,8 @@ fun AppDetailScreen(
                                     enabled = !isBusy,
                                     shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError
+                                        containerColor = MaterialTheme.colorScheme.tertiary,
+                                        contentColor = MaterialTheme.colorScheme.onTertiary
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -724,8 +723,7 @@ private fun DetailMenuItem(
     icon: ImageVector,
     shape: Shape,
     onClick: () -> Unit,
-    enabled: Boolean = true,
-    isDestructive: Boolean = false
+    enabled: Boolean = true
 ) {
     val isHovered = enabled && scrubState.isHovered(itemId)
     val highlightColor by animateColorAsState(
@@ -737,16 +735,13 @@ private fun DetailMenuItem(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "detail_menu_hover"
     )
-    val colors = when {
-        isHovered -> MenuDefaults.itemColors(
+    val colors = if (isHovered) {
+        MenuDefaults.itemColors(
             textColor = MaterialTheme.colorScheme.onSecondaryContainer,
             leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
         )
-        isDestructive -> MenuDefaults.itemColors(
-            textColor = MaterialTheme.colorScheme.error,
-            leadingIconColor = MaterialTheme.colorScheme.error
-        )
-        else -> MenuDefaults.itemColors()
+    } else {
+        MenuDefaults.itemColors()
     }
     DropdownMenuItem(
         text = { Text(text = text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -820,8 +815,8 @@ private fun DomainRowCard(
                     if (isContested) {
                         StatusPill(
                             text = stringResource(R.string.badge_conflict_single),
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                             showWarning = true
                         )
                     }
